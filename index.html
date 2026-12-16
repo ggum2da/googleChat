@@ -198,6 +198,48 @@
       margin-left: 12px;
     }
     .history-links a:hover { text-decoration: underline; }
+    .highlights-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px 28px;
+      margin-bottom: 36px;
+    }
+    .highlights-title {
+      font-size: 18px;
+      font-weight: 700;
+      margin: 0 0 12px;
+    }
+    .highlights-list {
+      margin: 0;
+      padding-left: 20px;
+      font-size: 14.5px;
+    }
+    .highlights-list li {
+      margin-bottom: 8px;
+    }
+    .highlights-list li:last-child {
+      margin-bottom: 0;
+    }
+    .history-details summary {
+      list-style: none;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      user-select: none;
+    }
+    .history-details summary::-webkit-details-marker {
+      display: none;
+    }
+    .history-toggle-label {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--accent);
+    }
+    .history-details .label-close { display: none; }
+    .history-details[open] .label-open { display: none; }
+    .history-details[open] .label-close { display: inline; }
     .empty-state {
       color: var(--text-sub);
       font-size: 14px;
@@ -227,10 +269,28 @@
       <div class="empty-state">GitHub Releases에서 최신 버전 정보를 불러오는 중입니다...</div>
     </section>
 
+    <!-- 주요 특징 -->
+    <section class="highlights-card">
+      <h2 class="highlights-title">💁🏻‍♂️ 공식 구글챗보다 이런 점이 좋아요!</h2>
+      <ul class="highlights-list">
+        <li>구글 캘린더를 쉽게 볼 수 있어요.</li>
+        <li>현재 날씨를 애니메이션과 함께 볼 수 있어요.</li>
+        <li>색상 테마를 변경 할 수 있어요.</li>
+      </ul>
+    </section>
+
     <!-- 이전 버전 목록 -->
     <section>
-      <div class="section-title">이전 버전 기록 (Release History)</div>
-      <div id="history-list" class="empty-state">불러오는 중...</div>
+      <details class="history-details">
+        <summary class="section-title">
+          <span>이전 버전 기록 (Release History)</span>
+          <span class="history-toggle-label">
+            <span class="label-open">펼치기 ▾</span>
+            <span class="label-close">닫기 ▴</span>
+          </span>
+        </summary>
+        <div id="history-list" class="empty-state">불러오는 중...</div>
+      </details>
     </section>
   </main>
 
