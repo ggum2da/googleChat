@@ -1,0 +1,402 @@
+import AppKit
+import Combine
+import Foundation
+import WebKit
+
+@MainActor
+final class WebViewController: NSObject, ObservableObject {
+    static let homeURL = URL(string: "https://chat.google.com/")!
+    static let calendarURL = URL(string: "https://calendar.google.com/")!
+
+    private static let safariUserAgent =
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
+
+    private static let internalHosts: Set<String> = [
+        "chat.google.com",
+        "accounts.google.com",
+        "accounts.youtube.com",
+        "myaccount.google.com",
+        "consent.google.com",
+        "ogs.google.com",
+        "gsuite.google.com",
+        "workspace.google.com",
+        "calendar.google.com",
+        "tasks.google.com",
+        "keep.google.com",
+        "contacts.google.com",
+        "clients6.google.com",
+        "apis.google.com"
+    ]
+
+    private static let authHosts: Set<String> = [
+        "accounts.google.com",
+        "accounts.youtube.com",
+        "myaccount.google.com",
+        "consent.google.com"
+    ]
+
+    @Published var isLoading: Bool = false
+    @Published var estimatedProgress: Double = 0.0
+    @Published var canGoBack: Bool = false
+    @Published var canGoForward: Bool = false
+    @Published var pageTitle: String = "Google Chat"
+    @Published var pageZoom: CGFloat = 1.0
+
+    let webView: WKWebView
+    private var popupWindows: [NSWindow] = []
+    private var observations: [NSKeyValueObservation] = []
+    private var hasLoadedInitialURL = false
+    private var currentAppearance: AppAppearance = .system
+
+    override init() {
+        let contentController = WKUserContentController()
+        contentController.addUserScript(NotificationBridge.shared.userScript)
+        contentController.add(NotificationBridge.shared, name: NotificationBridge.notificationHandlerName)
+        contentController.add(NotificationBridge.shared, name: NotificationBridge.badgeHandlerName)
+
+        let preferences = WKPreferences()
+        preferences.javaScriptCanOpenWindowsAutomatically = true
+
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = .default()
+        configuration.userContentController = contentController
+        configuration.preferences = preferences
+        configuration.applicationNameForUserAgent = "Version/18.0 Safari/605.1.15"
+
+        let webView = WKWebView(frame: .zero, configuration: configuration)
+        webView.customUserAgent = Self.safariUserAgent
+        webView.allowsBackForwardNavigationGestures = true
+        webView.allowsMagnification = true
+        webView.isInspectable = true
+        self.webView = webView
+
+        super.init()
+
+        webView.navigationDelegate = self
+        webView.uiDelegate = self
+        setupObservers()
+    }
+
+    private func setupObservers() {
+        observations = [
+            webView.observe(\.isLoading, options: [.new]) { [weak self] webView, _ in
+                Task { @MainActor in
+                    self?.isLoading = webView.isLoading
+                }
+            },
+            webView.observe(\.estimatedProgress, options: [.new]) { [weak self] webView, _ in
+                Task { @MainActor in
+                    self?.estimatedProgress = webView.estimatedProgress
+                }
+            },
+            webView.observe(\.canGoBack, options: [.new]) { [weak self] webView, _ in
+                Task { @MainActor in
+                    self?.canGoBack = webView.canGoBack
+                }
+            },
+            webView.observe(\.canGoForward, options: [.new]) { [weak self] webView, _ in
+                Task { @MainActor in
+                    self?.canGoForward = webView.canGoForward
+                }
+            },
+            webView.observe(\.title, options: [.new]) { [weak self] webView, _ in
+                Task { @MainActor in
+                    let title = webView.title?.trimmingCharacters(in: .whitespacesAndNewlines)
+                    self?.pageTitle = (title?.isEmpty == false) ? title! : "Google Chat"
+                }
+            }
+        ]
+    }
+
+    func loadInitialIfNeeded() {
+        guard !hasLoadedInitialURL else { return }
+        hasLoadedInitialURL = true
+        loadHome()
+    }
+
+    func loadHome() {
+        webView.load(URLRequest(url: Self.homeURL))
+    }
+
+    func loadCalendar() {
+        webView.load(URLRequest(url: Self.calendarURL))
+    }
+
+    func reload() {
+        webView.reload()
+    }
+
+    func goBack() {
+        if webView.canGoBack {
+            webView.goBack()
+        }
+    }
+
+    func goForward() {
+        if webView.canGoForward {
+            webView.goForward()
+        }
+    }
+
+    func zoomIn() {
+        pageZoom = min(pageZoom + 0.1, 2.0)
+        webView.pageZoom = pageZoom
+    }
+
+    func zoomOut() {
+        pageZoom = max(pageZoom - 0.1, 0.5)
+        webView.pageZoom = pageZoom
+    }
+
+    func resetZoom() {
+        pageZoom = 1.0
+        webView.pageZoom = 1.0
+    }
+
+    func openCurrentInBrowser() {
+        let url = webView.url ?? Self.homeURL
+        NSWorkspace.shared.open(url)
+    }
+
+    func applyAppearance(_ appearance: AppAppearance) {
+        currentAppearance = appearance
+        webView.appearance = appearance.nsAppearance
+
+        let isDark: Bool
+        switch appearance {
+        case .dark:
+            isDark = true
+        case .light:
+            isDark = false
+        case .system:
+            isDark = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        }
+
+        webView.underPageBackgroundColor = isDark
+            ? NSColor(red: 0.12, green: 0.12, blue: 0.13, alpha: 1.0)
+            : .white
+
+        let colorSchemeValue = isDark ? "dark" : "light"
+        let script = "document.documentElement.style.colorScheme = '\(colorSchemeValue)';"
+        webView.evaluateJavaScript(script, completionHandler: nil)
+    }
+
+    private func isAuthURL(_ url: URL) -> Bool {
+        guard let host = url.host?.lowercased() else { return false }
+        return Self.authHosts.contains(host)
+    }
+
+    private func isInternalURL(_ url: URL) -> Bool {
+        guard let scheme = url.scheme?.lowercased() else { return false }
+        if scheme == "about" || scheme == "data" || scheme == "blob" {
+            return true
+        }
+        guard scheme == "https" || scheme == "http",
+              let host = url.host?.lowercased() else {
+            return false
+        }
+
+        if Self.internalHosts.contains(host) {
+            return true
+        }
+        if host == "mail.google.com" && url.path.hasPrefix("/chat") {
+            return true
+        }
+        return false
+    }
+
+    private func isGoogleEcosystemHost(_ url: URL) -> Bool {
+        guard let host = url.host?.lowercased() else { return false }
+        return host == "google.com"
+            || host.hasSuffix(".google.com")
+            || host.hasSuffix(".gstatic.com")
+            || host.hasSuffix(".googleusercontent.com")
+    }
+}
+
+// MARK: - WKNavigationDelegate
+
+extension WebViewController: WKNavigationDelegate {
+    func webView(
+        _ webView: WKWebView,
+        decidePolicyFor navigationAction: WKNavigationAction,
+        decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
+    ) {
+        if navigationAction.shouldPerformDownload {
+            decisionHandler(.download)
+            return
+        }
+
+        guard let url = navigationAction.request.url else {
+            decisionHandler(.allow)
+            return
+        }
+
+        // Allow non-main-frame requests (iframes, embeds, etc.)
+        if let targetFrame = navigationAction.targetFrame, !targetFrame.isMainFrame {
+            decisionHandler(.allow)
+            return
+        }
+
+        // Open external links in the default macOS browser
+        if !isInternalURL(url) {
+            if navigationAction.navigationType == .linkActivated {
+                NSWorkspace.shared.open(url)
+                decisionHandler(.cancel)
+                return
+            }
+            if navigationAction.targetFrame == nil && !isGoogleEcosystemHost(url) {
+                NSWorkspace.shared.open(url)
+                decisionHandler(.cancel)
+                return
+            }
+        }
+
+        decisionHandler(.allow)
+    }
+
+    func webView(
+        _ webView: WKWebView,
+        decidePolicyFor navigationResponse: WKNavigationResponse,
+        decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void
+    ) {
+        if !navigationResponse.canShowMIMEType {
+            decisionHandler(.download)
+            return
+        }
+        decisionHandler(.allow)
+    }
+
+    func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
+        download.delegate = self
+    }
+
+    func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {
+        download.delegate = self
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        applyAppearance(currentAppearance)
+    }
+}
+
+// MARK: - WKUIDelegate
+
+extension WebViewController: WKUIDelegate {
+    func webView(
+        _ webView: WKWebView,
+        createWebViewWith configuration: WKWebViewConfiguration,
+        for navigationAction: WKNavigationAction,
+        windowFeatures: WKWindowFeatures
+    ) -> WKWebView? {
+        if let url = navigationAction.request.url {
+            if navigationAction.navigationType == .linkActivated && !isAuthURL(url) {
+                NSWorkspace.shared.open(url)
+                return nil
+            }
+            if !isInternalURL(url) && !isGoogleEcosystemHost(url) {
+                NSWorkspace.shared.open(url)
+                return nil
+            }
+        }
+
+        // Allow programmatic popups (e.g. Google Auth / Workspace Companion) with shared configuration
+        let popupWebView = WKWebView(frame: NSRect(x: 0, y: 0, width: 520, height: 640), configuration: configuration)
+        popupWebView.customUserAgent = Self.safariUserAgent
+        popupWebView.navigationDelegate = self
+        popupWebView.uiDelegate = self
+
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 520, height: 640),
+            styleMask: [.titled, .closable, .resizable],
+            backing: .buffered,
+            defer: false
+        )
+        window.title = "Google"
+        window.contentView = popupWebView
+        window.center()
+        window.isReleasedWhenClosed = false
+        window.makeKeyAndOrderFront(nil)
+        popupWindows.append(window)
+
+        return popupWebView
+    }
+
+    func webViewDidClose(_ webView: WKWebView) {
+        if let index = popupWindows.firstIndex(where: { $0.contentView === webView }) {
+            let window = popupWindows.remove(at: index)
+            window.close()
+        }
+    }
+
+    func webView(
+        _ webView: WKWebView,
+        runOpenPanelWith parameters: WKOpenPanelParameters,
+        initiatedByFrame frame: WKFrameInfo,
+        completionHandler: @escaping ([URL]?) -> Void
+    ) {
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = parameters.allowsMultipleSelection
+        panel.canChooseDirectories = parameters.allowsDirectories
+        panel.canChooseFiles = true
+
+        panel.begin { response in
+            if response == .OK {
+                completionHandler(panel.urls)
+            } else {
+                completionHandler(nil)
+            }
+        }
+    }
+
+    func webView(
+        _ webView: WKWebView,
+        runJavaScriptAlertPanelWithMessage message: String,
+        initiatedByFrame frame: WKFrameInfo,
+        completionHandler: @escaping () -> Void
+    ) {
+        let alert = NSAlert()
+        alert.messageText = "Google Chat"
+        alert.informativeText = message
+        alert.addButton(withTitle: "확인")
+        alert.runModal()
+        completionHandler()
+    }
+
+    func webView(
+        _ webView: WKWebView,
+        runJavaScriptConfirmPanelWithMessage message: String,
+        initiatedByFrame frame: WKFrameInfo,
+        completionHandler: @escaping (Bool) -> Void
+    ) {
+        let alert = NSAlert()
+        alert.messageText = "Google Chat"
+        alert.informativeText = message
+        alert.addButton(withTitle: "확인")
+        alert.addButton(withTitle: "취소")
+        let response = alert.runModal()
+        completionHandler(response == .alertFirstButtonReturn)
+    }
+}
+
+// MARK: - WKDownloadDelegate
+
+extension WebViewController: WKDownloadDelegate {
+    func download(
+        _ download: WKDownload,
+        decideDestinationUsing response: URLResponse,
+        suggestedFilename: String,
+        completionHandler: @escaping (URL?) -> Void
+    ) {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = suggestedFilename
+        panel.canCreateDirectories = true
+        panel.begin { result in
+            if result == .OK {
+                completionHandler(panel.url)
+            } else {
+                completionHandler(nil)
+            }
+        }
+    }
+}
