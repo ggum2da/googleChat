@@ -95,6 +95,11 @@ struct GoogleChatApp: App {
                 }
                 .keyboardShortcut("c", modifiers: [.command, .shift])
 
+                Button("회의실 예약") {
+                    webViewController.loadMeetingRoom()
+                }
+                .keyboardShortcut("m", modifiers: [.command, .shift])
+
                 Divider()
 
                 Button("뒤로") {

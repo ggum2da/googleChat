@@ -87,6 +87,13 @@ struct ContentView: View {
                 }
                 .disabled(!webViewController.canGoForward)
                 .help("앞으로 (⌘])")
+
+                Button {
+                    webViewController.reload()
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                }
+                .help("새로고침 (⌘R)")
             }
 
             ToolbarItemGroup(placement: .primaryAction) {
@@ -106,16 +113,9 @@ struct ContentView: View {
                 }
 
                 Button {
-                    webViewController.reload()
-                } label: {
-                    Image(systemName: "arrow.clockwise")
-                }
-                .help("새로고침 (⌘R)")
-
-                Button {
                     webViewController.loadHome()
                 } label: {
-                    Image(systemName: "house")
+                    Image(systemName: "bubble.left.and.bubble.right")
                 }
                 .help("Google Chat 홈 (⇧⌘H)")
 
@@ -125,6 +125,13 @@ struct ContentView: View {
                     Image(systemName: "calendar")
                 }
                 .help("Google 캘린더 열기 (⇧⌘C)")
+
+                Button {
+                    webViewController.loadMeetingRoom()
+                } label: {
+                    Image(systemName: "clock")
+                }
+                .help("회의실 예약 (⇧⌘M)")
 
                 Button {
                     webViewController.openCurrentInBrowser()

@@ -19,6 +19,8 @@ final class WebViewController: NSObject, ObservableObject {
     static let loginURL = URL(string: "https://accounts.google.com/ServiceLogin?continue=https://chat.google.com/")!
     /// 툴바 캘린더 버튼에서 사용하는 Google 캘린더 URL
     static let calendarURL = URL(string: "https://calendar.google.com/")!
+    /// 툴바 회의실 예약 버튼에서 사용하는 예약 페이지 URL
+    static let meetingRoomURL = URL(string: "https://devhub.chosun.com/")!
 
     /// Google 로그인 세션 유무를 판별하기 위한 주요 인증 쿠키 목록
     private static let sessionCookieNames: Set<String> = [
@@ -44,7 +46,8 @@ final class WebViewController: NSObject, ObservableObject {
         "keep.google.com",
         "contacts.google.com",
         "clients6.google.com",
-        "apis.google.com"
+        "apis.google.com",
+        "devhub.chosun.com"
     ]
 
     private static let authHosts: Set<String> = [
@@ -62,8 +65,8 @@ final class WebViewController: NSObject, ObservableObject {
     @Published var canGoBack: Bool = false
     /// 앞으로 가기 가능 여부
     @Published var canGoForward: Bool = false
-    /// 창 제목에 표시되는 현재 페이지 타이틀
-    @Published var pageTitle: String = "Google Chat"
+    /// 창 제목에 고정 표시되는 앱 타이틀
+    let pageTitle: String = "Google Chat for Chosunbiz"
     /// 웹뷰 확대/축소 배율
     @Published var pageZoom: CGFloat = 1.0
     /// 현재 Google 로그인 세션 상태
@@ -126,12 +129,6 @@ final class WebViewController: NSObject, ObservableObject {
             webView.observe(\.canGoForward, options: [.new]) { [weak self] webView, _ in
                 Task { @MainActor in
                     self?.canGoForward = webView.canGoForward
-                }
-            },
-            webView.observe(\.title, options: [.new]) { [weak self] webView, _ in
-                Task { @MainActor in
-                    let title = webView.title?.trimmingCharacters(in: .whitespacesAndNewlines)
-                    self?.pageTitle = (title?.isEmpty == false) ? title! : "Google Chat"
                 }
             }
         ]
@@ -198,6 +195,11 @@ final class WebViewController: NSObject, ObservableObject {
 
     func loadCalendar() {
         webView.load(URLRequest(url: Self.calendarURL))
+    }
+
+    /// 회의실 예약 페이지(`devhub.chosun.com`)로 이동함
+    func loadMeetingRoom() {
+        webView.load(URLRequest(url: Self.meetingRoomURL))
     }
 
     func reload() {
