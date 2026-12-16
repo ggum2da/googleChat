@@ -17,6 +17,8 @@
 		A10000080000000000000001 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A200000A0000000000000001 /* SettingsView.swift */; };
 		A10000090000000000000001 /* WeatherService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A200000B0000000000000001 /* WeatherService.swift */; };
 		A100000A0000000000000001 /* WeatherNavBarBackground.swift in Sources */ = {isa = PBXBuildFile; fileRef = A200000C0000000000000001 /* WeatherNavBarBackground.swift */; };
+		A100000B0000000000000001 /* UpdaterService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A200000D0000000000000001 /* UpdaterService.swift */; };
+		A100000C0000000000000001 /* UpdateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A200000E0000000000000001 /* UpdateView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -33,6 +35,8 @@
 		A200000A0000000000000001 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		A200000B0000000000000001 /* WeatherService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherService.swift; sourceTree = "<group>"; };
 		A200000C0000000000000001 /* WeatherNavBarBackground.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherNavBarBackground.swift; sourceTree = "<group>"; };
+		A200000D0000000000000001 /* UpdaterService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdaterService.swift; sourceTree = "<group>"; };
+		A200000E0000000000000001 /* UpdateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -63,6 +67,7 @@
 				A200000A0000000000000001 /* SettingsView.swift */,
 				A40000030000000000000001 /* WebView */,
 				A40000040000000000000001 /* Weather */,
+				A40000050000000000000001 /* Update */,
 				A20000060000000000000001 /* Assets.xcassets */,
 				A20000070000000000000001 /* Info.plist */,
 				A20000080000000000000001 /* GoogleChat.entitlements */,
@@ -95,6 +100,15 @@
 				A200000C0000000000000001 /* WeatherNavBarBackground.swift */,
 			);
 			path = Weather;
+			sourceTree = "<group>";
+		};
+		A40000050000000000000001 /* Update */ = {
+			isa = PBXGroup;
+			children = (
+				A200000D0000000000000001 /* UpdaterService.swift */,
+				A200000E0000000000000001 /* UpdateView.swift */,
+			);
+			path = Update;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -175,6 +189,8 @@
 				A10000080000000000000001 /* SettingsView.swift in Sources */,
 				A10000090000000000000001 /* WeatherService.swift in Sources */,
 				A100000A0000000000000001 /* WeatherNavBarBackground.swift in Sources */,
+				A100000B0000000000000001 /* UpdaterService.swift in Sources */,
+				A100000C0000000000000001 /* UpdateView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -231,13 +247,13 @@
 				DEVELOPMENT_TEAM = R53543MBUD;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = GoogleChat/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "구글챗";
+				INFOPLIST_KEY_CFBundleDisplayName = GoogleChat;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.social-networking";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.1.0;
+				MARKETING_VERSION = 1.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.local.GoogleChat;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -256,13 +272,13 @@
 				DEVELOPMENT_TEAM = R53543MBUD;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = GoogleChat/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "구글챗";
+				INFOPLIST_KEY_CFBundleDisplayName = GoogleChat;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.social-networking";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.1.0;
+				MARKETING_VERSION = 1.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.local.GoogleChat;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;

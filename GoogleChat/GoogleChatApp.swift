@@ -23,6 +23,7 @@ struct GoogleChatApp: App {
     @StateObject private var webViewController = WebViewController()
     @StateObject private var themeManager = ThemeManager()
     @StateObject private var weatherService = WeatherService()
+    @StateObject private var updaterService = UpdaterService()
 
     var body: some Scene {
         WindowGroup {
@@ -62,6 +63,12 @@ struct GoogleChatApp: App {
                         .applicationName: "Google Chat",
                         .credits: credits
                     ])
+                }
+            }
+
+            CommandGroup(after: .appInfo) {
+                Button("최신버전 확인...") {
+                    updaterService.checkForUpdates(userInitiated: true)
                 }
             }
 
