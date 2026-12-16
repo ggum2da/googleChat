@@ -1,6 +1,7 @@
 import CoreLocation
 import SwiftUI
 
+/// 설정 창(`⌘,`): 테마 색상, 화면 모드, 날씨 효과 ON/OFF 및 미리보기 옵션을 제공
 struct SettingsView: View {
     @ObservedObject var themeManager: ThemeManager
     @ObservedObject var weatherService: WeatherService
@@ -115,6 +116,7 @@ struct SettingsView: View {
         .tint(themeManager.themeColor.color)
     }
 
+    /// 설정 창에 표시할 현재 위치·시간대·날씨·기온 요약 문자열
     private var weatherStatusText: String {
         let location = weatherService.locationName ?? "위치 확인 중"
         let period = weatherService.livePeriod.displayName

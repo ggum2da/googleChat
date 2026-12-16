@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 
+/// 상단 네비게이션 바(툴바) 영역에 날씨와 시간대(낮/오후/밤)에 맞는 그라데이션 및 애니메이션 효과를 그리는 뷰
 struct WeatherNavBarBackground: View {
     let condition: WeatherCondition
     let period: DayPeriod
@@ -245,6 +246,7 @@ struct WeatherNavBarBackground: View {
     }
 }
 
+/// `NSWindow`의 타이틀바를 투명화하고 콘텐츠 영역을 상단 바 뒤까지 확장해 날씨 배경이 보이도록 설정하는 헬퍼
 struct WindowTitlebarConfigurator: NSViewRepresentable {
     let transparentTitlebar: Bool
 

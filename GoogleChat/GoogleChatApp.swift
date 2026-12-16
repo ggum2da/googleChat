@@ -1,12 +1,14 @@
 import AppKit
 import SwiftUI
 
+/// macOS 앱 생명주기(창 닫기 시 백그라운드 유지, Dock 클릭 시 창 복원)를 관리하는 델리게이트
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    /// 마지막 창이 닫혀도 앱을 종료하지 않고 Dock에 유지하여 알림/배지를 계속 수신함
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        // Keep running in the Dock so notifications and unread badges continue to work
         return false
     }
 
+    /// Dock 아이콘 클릭 시 닫혀 있던 메인 창을 다시 화면 앞으로 복원함
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         if !flag {
             for window in sender.windows where window.canBecomeMain {
@@ -17,12 +19,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
+/// 앱의 진입점 및 전역 상태(웹뷰, 테마, 날씨, 업데이터)와 메뉴바 단축키/설정 씬을 구성
 @main
 struct GoogleChatApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    /// Google Chat 웹뷰 탐색 및 로그인 세션을 제어하는 컨트롤러
     @StateObject private var webViewController = WebViewController()
+    /// 앱 테마 색상과 라이트/다크 화면 모드를 관리하는 객체
     @StateObject private var themeManager = ThemeManager()
+    /// 현재 위치 기반 날씨 및 시간대 효과를 제공하는 서비스
     @StateObject private var weatherService = WeatherService()
+    /// GitHub Releases 기반 인앱 업데이트 확인 및 설치를 담당하는 서비스
     @StateObject private var updaterService = UpdaterService()
 
     var body: some Scene {

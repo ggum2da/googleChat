@@ -3,6 +3,7 @@ import Foundation
 import UserNotifications
 import WebKit
 
+/// 웹페이지의 `Notification` API와 읽지 않은 메시지 수(`document.title`)를 macOS 알림 센터 및 Dock 배지로 연결하는 브릿지
 @MainActor
 final class NotificationBridge: NSObject, WKScriptMessageHandler, UNUserNotificationCenterDelegate {
     static let shared = NotificationBridge()
@@ -14,12 +15,14 @@ final class NotificationBridge: NSObject, WKScriptMessageHandler, UNUserNotifica
         super.init()
     }
 
+    /// macOS 로컬 알림 권한을 요청하고 알림 델리게이트를 등록함
     func configureNotifications() {
         let center = UNUserNotificationCenter.current()
         center.delegate = self
         center.requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
     }
 
+    /// 메인 프레임에 주입되어 웹 `Notification` 호출과 `<title>` 변경을 감지하는 자바스크립트
     var userScript: WKUserScript {
         let source = """
         (function() {
@@ -134,6 +137,7 @@ final class NotificationBridge: NSObject, WKScriptMessageHandler, UNUserNotifica
         UNUserNotificationCenter.current().add(request)
     }
 
+    /// 페이지 타이틀의 `(N)` 패턴을 파싱해 Dock 아이콘 배지 숫자를 갱신함
     private func updateDockBadge(from title: String) {
         // Google Chat titles typically look like "(3) Google Chat" or "(12) ..."
         let pattern = #"^\((\d+\+?)\)"#

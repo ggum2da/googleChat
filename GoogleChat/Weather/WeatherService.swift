@@ -2,6 +2,7 @@ import CoreLocation
 import Foundation
 import SwiftUI
 
+/// 시간대 구분 (낮: 06~15시, 오후 노을: 16~18시, 밤: 19~05시)
 enum DayPeriod: String, CaseIterable, Identifiable {
     case day
     case afternoon
@@ -30,6 +31,7 @@ enum DayPeriod: String, CaseIterable, Identifiable {
     }
 }
 
+/// 네비게이션 바 효과에 사용되는 날씨 상태
 enum WeatherCondition: String, CaseIterable, Identifiable {
     case clear
     case cloudy
@@ -81,8 +83,10 @@ private struct OpenMeteoResponse: Decodable {
     let current: Current
 }
 
+/// `CoreLocation`으로 현재 위치를 조회하고 Open-Meteo API에서 실시간 날씨·기온을 가져오는 서비스
 @MainActor
 final class WeatherService: NSObject, ObservableObject {
+    /// 네비게이션 바 날씨 효과 활성화 여부 (설정에서 ON/OFF)
     @AppStorage("weatherEffectEnabled") var isEnabled: Bool = true {
         didSet {
             objectWillChange.send()
@@ -90,25 +94,34 @@ final class WeatherService: NSObject, ObservableObject {
         }
     }
 
+    /// 설정 창의 날씨 미리보기 선택값 (`"auto"`면 실제 현재 날씨 사용)
     @AppStorage("weatherPreviewCondition") var previewConditionRaw: String = "auto" {
         didSet {
             objectWillChange.send()
         }
     }
 
+    /// 설정 창의 시간대 미리보기 선택값 (`"auto"`면 현재 시각 기준 사용)
     @AppStorage("weatherPreviewPeriod") var previewPeriodRaw: String = "auto" {
         didSet {
             objectWillChange.send()
         }
     }
 
+    /// 현재 위치에서 조회된 실시간 날씨 상태
     @Published private(set) var liveCondition: WeatherCondition = .clear
+    /// 현재 시각 기준 시간대
     @Published private(set) var livePeriod: DayPeriod = DayPeriod.current()
+    /// 현재 위치의 섭씨 기온
     @Published private(set) var temperatureCelsius: Double?
+    /// 역지오코딩으로 얻은 현재 도시/지역명
     @Published private(set) var locationName: String?
+    /// macOS 위치 권한 상태
     @Published private(set) var authorizationStatus: CLAuthorizationStatus
+    /// 날씨 API 요청 진행 중 여부
     @Published private(set) var isFetching: Bool = false
 
+    /// 미리보기 설정을 반영해 최종적으로 화면에 표시할 날씨 상태
     var activeCondition: WeatherCondition {
         if previewConditionRaw != "auto" {
             if let preview = WeatherCondition(rawValue: previewConditionRaw) {
@@ -140,6 +153,7 @@ final class WeatherService: NSObject, ObservableObject {
         locationManager.desiredAccuracy = kCLLocationAccuracyKilometer
     }
 
+    /// 날씨 효과가 켜져 있을 때 위치 요청 및 30분 주기 갱신 타이머를 시작함
     func startIfNeeded() {
         livePeriod = DayPeriod.current()
         guard isEnabled else { return }
@@ -147,6 +161,7 @@ final class WeatherService: NSObject, ObservableObject {
         scheduleRefreshTimer()
     }
 
+    /// 현재 좌표로 날씨와 시간대를 즉시 새로고침함
     func refreshNow() {
         livePeriod = DayPeriod.current()
         guard isEnabled else { return }
@@ -192,6 +207,7 @@ final class WeatherService: NSObject, ObservableObject {
         }
     }
 
+    /// Open-Meteo API를 호출해 기온과 WMO 날씨 코드를 조회함
     private func fetchWeather(latitude: Double, longitude: Double) async {
         guard !isFetching else { return }
         isFetching = true

@@ -1,5 +1,6 @@
 import SwiftUI
 
+/// '최신버전 확인...' 메뉴 실행 시 표시되는 소프트웨어 업데이트 창 UI
 struct UpdateView: View {
     @ObservedObject var updater: UpdaterService
 

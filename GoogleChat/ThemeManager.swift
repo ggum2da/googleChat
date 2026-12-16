@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 
+/// 네이티브 앱 UI에 적용할 테마 강조 색상 프리셋
 enum AppThemeColor: String, CaseIterable, Identifiable {
     case green
     case blue
@@ -37,6 +38,7 @@ enum AppThemeColor: String, CaseIterable, Identifiable {
     }
 }
 
+/// 앱 및 웹뷰의 화면 모드(시스템/라이트/다크) 설정
 enum AppAppearance: String, CaseIterable, Identifiable {
     case system
     case light
@@ -61,12 +63,15 @@ enum AppAppearance: String, CaseIterable, Identifiable {
     }
 }
 
+/// 테마 색상과 화면 모드를 `@AppStorage`에 영구 저장하고 앱 전체에 반영하는 관리자
 @MainActor
 final class ThemeManager: ObservableObject {
+    /// 사용자가 선택한 테마 색상 rawValue
     @AppStorage("selectedThemeColor") var selectedThemeColorRaw: String = AppThemeColor.green.rawValue {
         didSet { objectWillChange.send() }
     }
 
+    /// 사용자가 선택한 화면 모드 rawValue
     @AppStorage("selectedAppearance") var selectedAppearanceRaw: String = AppAppearance.system.rawValue {
         didSet {
             objectWillChange.send()
@@ -74,16 +79,19 @@ final class ThemeManager: ObservableObject {
         }
     }
 
+    /// 현재 적용 중인 테마 색상
     var themeColor: AppThemeColor {
         get { AppThemeColor(rawValue: selectedThemeColorRaw) ?? .green }
         set { selectedThemeColorRaw = newValue.rawValue }
     }
 
+    /// 현재 적용 중인 화면 모드
     var appearance: AppAppearance {
         get { AppAppearance(rawValue: selectedAppearanceRaw) ?? .system }
         set { selectedAppearanceRaw = newValue.rawValue }
     }
 
+    /// 선택된 화면 모드를 `NSApp.appearance`에 즉시 반영함
     func applyAppearance() {
         NSApp?.appearance = appearance.nsAppearance
     }

@@ -3,25 +3,33 @@ import Combine
 import Foundation
 import WebKit
 
+/// Google 로그인 세션 확인 결과 상태
 enum AuthState: Equatable {
     case checking
     case needsLogin
     case authenticated
 }
 
+/// `WKWebView`의 생명주기, 탐색 정책, 로그인 세션, 다크모드, 팝업·파일 업/다운로드를 통합 관리하는 컨트롤러
 @MainActor
 final class WebViewController: NSObject, ObservableObject {
+    /// Google Chat 기본 진입 URL
     static let homeURL = URL(string: "https://chat.google.com/")!
+    /// 미로그인 시 먼저 표시할 Google 로그인 URL (로그인 후 Google Chat으로 자동 리다이렉트)
     static let loginURL = URL(string: "https://accounts.google.com/ServiceLogin?continue=https://chat.google.com/")!
+    /// 툴바 캘린더 버튼에서 사용하는 Google 캘린더 URL
     static let calendarURL = URL(string: "https://calendar.google.com/")!
 
+    /// Google 로그인 세션 유무를 판별하기 위한 주요 인증 쿠키 목록
     private static let sessionCookieNames: Set<String> = [
         "SID", "HSID", "SSID", "SAPISID", "__Secure-1PSID", "__Secure-3PSID"
     ]
 
+    /// Google 로그인 호환성을 위한 macOS Safari User-Agent
     private static let safariUserAgent =
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
 
+    /// 외부 브라우저로 보내지 않고 앱 내부에서 열어야 하는 Google 서비스 호스트 목록
     private static let internalHosts: Set<String> = [
         "chat.google.com",
         "accounts.google.com",
@@ -46,15 +54,24 @@ final class WebViewController: NSObject, ObservableObject {
         "consent.google.com"
     ]
 
+    /// 현재 페이지 로딩 여부
     @Published var isLoading: Bool = false
+    /// 페이지 로딩 진행률 (0.0 ~ 1.0)
     @Published var estimatedProgress: Double = 0.0
+    /// 뒤로 가기 가능 여부
     @Published var canGoBack: Bool = false
+    /// 앞으로 가기 가능 여부
     @Published var canGoForward: Bool = false
+    /// 창 제목에 표시되는 현재 페이지 타이틀
     @Published var pageTitle: String = "Google Chat"
+    /// 웹뷰 확대/축소 배율
     @Published var pageZoom: CGFloat = 1.0
+    /// 현재 Google 로그인 세션 상태
     @Published private(set) var authState: AuthState = .checking
 
+    /// 앱의 메인 `WKWebView` 인스턴스
     let webView: WKWebView
+    /// Google OAuth 등 프로그래밍 방식 팝업을 담는 보조 창 목록
     private var popupWindows: [NSWindow] = []
     private var observations: [NSKeyValueObservation] = []
     private var hasLoadedInitialURL = false
@@ -120,6 +137,7 @@ final class WebViewController: NSObject, ObservableObject {
         ]
     }
 
+    /// 앱 시작 시 1회 실행되며, 유효한 Google 로그인 세션 여부를 검사해 홈 또는 로그인 화면을 로드함
     func loadInitialIfNeeded() {
         guard !hasLoadedInitialURL else { return }
         hasLoadedInitialURL = true
@@ -137,14 +155,17 @@ final class WebViewController: NSObject, ObservableObject {
         }
     }
 
+    /// Google Chat 홈(`chat.google.com`)으로 이동함
     func loadHome() {
         webView.load(URLRequest(url: Self.homeURL))
     }
 
+    /// Google 로그인 페이지(`accounts.google.com`)로 이동함
     func loadLogin() {
         webView.load(URLRequest(url: Self.loginURL))
     }
 
+    /// 모든 웹뷰 쿠키/저장소를 초기화하고 로그인 화면으로 돌아감
     func signOut() {
         let store = WKWebsiteDataStore.default()
         store.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast) { [weak self] in
@@ -156,6 +177,7 @@ final class WebViewController: NSObject, ObservableObject {
         }
     }
 
+    /// `WKHTTPCookieStore`에 만료되지 않은 `.google.com` 로그인 세션 쿠키가 있는지 비동기로 확인함
     private func hasValidGoogleSession() async -> Bool {
         let cookies: [HTTPCookie] = await withCheckedContinuation { continuation in
             WKWebsiteDataStore.default().httpCookieStore.getAllCookies { cookies in
@@ -214,6 +236,7 @@ final class WebViewController: NSObject, ObservableObject {
         NSWorkspace.shared.open(url)
     }
 
+    /// 앱의 화면 모드(시스템/라이트/다크)를 웹뷰의 `appearance`, 배경색, `colorScheme`에 동기화함
     func applyAppearance(_ appearance: AppAppearance) {
         currentAppearance = appearance
         webView.appearance = appearance.nsAppearance

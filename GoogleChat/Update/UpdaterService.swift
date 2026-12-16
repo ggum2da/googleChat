@@ -2,6 +2,7 @@ import AppKit
 import Foundation
 import SwiftUI
 
+/// GitHub Releases API에서 파싱한 최신 배포 버전 정보
 struct AppReleaseInfo: Equatable {
     let version: String
     let tagName: String
@@ -11,6 +12,7 @@ struct AppReleaseInfo: Equatable {
     let assetName: String?
 }
 
+/// 인앱 업데이트 진행 상태
 enum UpdatePhase: Equatable {
     case idle
     case checking
@@ -36,13 +38,16 @@ private struct GitHubReleaseDTO: Decodable {
     let assets: [AssetDTO]
 }
 
+/// GitHub Releases를 조회해 새 버전을 확인하고, `.dmg`/`.zip` 다운로드·앱 교체·재실행을 수행하는 업데이터
 @MainActor
 final class UpdaterService: NSObject, ObservableObject {
     static let githubOwner = "ggum2da"
     static let githubRepo = "googleChat"
 
+    /// 현재 업데이트 상태
     @Published private(set) var phase: UpdatePhase = .idle
 
+    /// `Info.plist`에 기록된 현재 앱 마케팅 버전 (예: `"1.1.0"`)
     var currentVersion: String {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
     }
@@ -54,6 +59,7 @@ final class UpdaterService: NSObject, ObservableObject {
     }()
     private var activeRelease: AppReleaseInfo?
 
+    /// GitHub Releases 최신 릴리즈를 확인하고 필요 시 업데이트 창을 띄움
     func checkForUpdates(userInitiated: Bool) {
         if case .downloading = phase {
             showUpdateWindow()
@@ -74,6 +80,7 @@ final class UpdaterService: NSObject, ObservableObject {
         }
     }
 
+    /// 선택한 릴리즈의 `.dmg`/`.zip` 에셋 다운로드를 시작함
     func startDownloadAndInstall(for release: AppReleaseInfo) {
         guard let downloadURL = release.downloadURL else {
             NSWorkspace.shared.open(release.htmlURL)
@@ -280,6 +287,7 @@ final class UpdaterService: NSObject, ObservableObject {
         }
     }
 
+    /// 앱 종료 후 새 `.app`으로 덮어쓰고 재실행하는 셸 스크립트를 백그라운드에서 실행한 뒤 현재 앱을 종료함
     private func launchReplacerAndTerminate(stagedAppURL: URL, targetAppURL: URL, workDir: URL) throws {
         let pid = ProcessInfo.processInfo.processIdentifier
         let scriptURL = workDir.appendingPathComponent("install_update.sh")

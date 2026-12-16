@@ -1,8 +1,12 @@
 import SwiftUI
 
+/// 메인 창 UI: Google Chat 웹뷰, 상단 날씨 네비게이션 바, 로그인 상태 배지 및 툴바를 구성
 struct ContentView: View {
+    /// 웹뷰 상태 및 탐색/로그인 제어 컨트롤러
     @ObservedObject var webViewController: WebViewController
+    /// 테마 색상 및 화면 모드 관리자
     @ObservedObject var themeManager: ThemeManager
+    /// 실시간 날씨 및 시간대 상태 서비스
     @ObservedObject var weatherService: WeatherService
     @Environment(\.openSettings) private var openSettings
     @Environment(\.colorScheme) private var colorScheme
@@ -152,6 +156,7 @@ struct ContentView: View {
         }
     }
 
+    /// 툴바 날씨 아이콘에 마우스를 올렸을 때 표시할 상세 위치·시간대·날씨 안내 문구
     private var weatherTooltip: String {
         let loc = weatherService.locationName ?? "현재 위치"
         let period = weatherService.activePeriod.displayName
