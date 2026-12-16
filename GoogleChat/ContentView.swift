@@ -9,8 +9,36 @@ struct ContentView: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            ChatWebView(controller: webViewController)
+            VStack(spacing: 0) {
+                if webViewController.authState == .needsLogin {
+                    HStack(spacing: 8) {
+                        Image(systemName: "person.crop.circle.badge.exclamationmark")
+                            .foregroundStyle(themeManager.themeColor.color)
+                        Text("Google 로그인 세션이 없습니다. 로그인을 완료하면 Google Chat에 자동 적용됩니다.")
+                            .font(.system(size: 12, weight: .medium))
+                        Spacer()
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(themeManager.themeColor.color.opacity(0.10))
+                }
+
+                ChatWebView(controller: webViewController)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+
+            if webViewController.authState == .checking {
+                ZStack {
+                    Color(nsColor: .windowBackgroundColor)
+                    VStack(spacing: 10) {
+                        ProgressView()
+                        Text("Google 로그인 세션 확인 중...")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
 
             if weatherService.isEnabled {
                 GeometryReader { geo in

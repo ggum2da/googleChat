@@ -3,10 +3,21 @@ import Combine
 import Foundation
 import WebKit
 
+enum AuthState: Equatable {
+    case checking
+    case needsLogin
+    case authenticated
+}
+
 @MainActor
 final class WebViewController: NSObject, ObservableObject {
     static let homeURL = URL(string: "https://chat.google.com/")!
+    static let loginURL = URL(string: "https://accounts.google.com/ServiceLogin?continue=https://chat.google.com/")!
     static let calendarURL = URL(string: "https://calendar.google.com/")!
+
+    private static let sessionCookieNames: Set<String> = [
+        "SID", "HSID", "SSID", "SAPISID", "__Secure-1PSID", "__Secure-3PSID"
+    ]
 
     private static let safariUserAgent =
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
@@ -41,6 +52,7 @@ final class WebViewController: NSObject, ObservableObject {
     @Published var canGoForward: Bool = false
     @Published var pageTitle: String = "Google Chat"
     @Published var pageZoom: CGFloat = 1.0
+    @Published private(set) var authState: AuthState = .checking
 
     let webView: WKWebView
     private var popupWindows: [NSWindow] = []
@@ -111,11 +123,55 @@ final class WebViewController: NSObject, ObservableObject {
     func loadInitialIfNeeded() {
         guard !hasLoadedInitialURL else { return }
         hasLoadedInitialURL = true
-        loadHome()
+        authState = .checking
+
+        Task {
+            let hasSession = await hasValidGoogleSession()
+            if hasSession {
+                authState = .authenticated
+                loadHome()
+            } else {
+                authState = .needsLogin
+                loadLogin()
+            }
+        }
     }
 
     func loadHome() {
         webView.load(URLRequest(url: Self.homeURL))
+    }
+
+    func loadLogin() {
+        webView.load(URLRequest(url: Self.loginURL))
+    }
+
+    func signOut() {
+        let store = WKWebsiteDataStore.default()
+        store.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast) { [weak self] in
+            Task { @MainActor in
+                NSApp.dockTile.badgeLabel = nil
+                self?.authState = .needsLogin
+                self?.loadLogin()
+            }
+        }
+    }
+
+    private func hasValidGoogleSession() async -> Bool {
+        let cookies: [HTTPCookie] = await withCheckedContinuation { continuation in
+            WKWebsiteDataStore.default().httpCookieStore.getAllCookies { cookies in
+                continuation.resume(returning: cookies)
+            }
+        }
+        let now = Date()
+        return cookies.contains { cookie in
+            let domain = cookie.domain.lowercased()
+            let isGoogleDomain = domain == "google.com" || domain.hasSuffix(".google.com")
+            let isNotExpired = cookie.expiresDate == nil || cookie.expiresDate! > now
+            return isGoogleDomain
+                && Self.sessionCookieNames.contains(cookie.name)
+                && !cookie.value.isEmpty
+                && isNotExpired
+        }
     }
 
     func loadCalendar() {
@@ -277,6 +333,13 @@ extension WebViewController: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         applyAppearance(currentAppearance)
+        if let url = webView.url, let host = url.host?.lowercased() {
+            if host == "chat.google.com" || host == "calendar.google.com" {
+                authState = .authenticated
+            } else if isAuthURL(url) {
+                authState = .needsLogin
+            }
+        }
     }
 }
 

@@ -107,6 +107,12 @@ struct GoogleChatApp: App {
                 Button("기본 브라우저에서 열기") {
                     webViewController.openCurrentInBrowser()
                 }
+
+                Divider()
+
+                Button("로그아웃 (계정 전환)") {
+                    webViewController.signOut()
+                }
             }
 
             CommandGroup(after: .toolbar) {
