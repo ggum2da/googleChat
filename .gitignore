@@ -60,3 +60,7 @@ fastlane/report.xml
 fastlane/Preview.html
 fastlane/screenshots/**/*.png
 fastlane/test_output
+
+# Xcode 개인 UI 상태 및 사용자 데이터 무시
+*.xcuserstate
+xcuserdata/
