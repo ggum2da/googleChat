@@ -102,7 +102,7 @@ struct SettingsView: View {
                     }
 
                     if weatherService.authorizationStatus == .denied || weatherService.authorizationStatus == .restricted {
-                        Text("위치 권한이 꺼져 있어 기본 날씨로 표시됩니다. 시스템 설정 > 개인정보 보호 및 보안 > 위치 서비스에서 GoogleChat을 허용해 주세요.")
+                        Text("위치 서비스 권한이 꺼져 있어 유선 랜/IP 기반 지역 날씨를 사용합니다.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }

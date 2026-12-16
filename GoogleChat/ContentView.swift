@@ -99,10 +99,15 @@ struct ContentView: View {
             ToolbarItemGroup(placement: .primaryAction) {
                 if weatherService.isEnabled {
                     Button {
-                        weatherService.refreshNow()
+                        weatherService.refreshNow(forceLocationUpdate: true)
                     } label: {
                         HStack(spacing: 4) {
-                            Image(systemName: weatherService.activeCondition.symbolName(for: weatherService.activePeriod))
+                            if weatherService.isFetching {
+                                ProgressView()
+                                    .controlSize(.small)
+                            } else {
+                                Image(systemName: weatherService.activeCondition.symbolName(for: weatherService.activePeriod))
+                            }
                             if let temp = weatherService.temperatureCelsius {
                                 Text("\(Int(round(temp)))°")
                                     .font(.system(size: 11, weight: .medium))

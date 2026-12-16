@@ -83,6 +83,21 @@ private struct OpenMeteoResponse: Decodable {
     let current: Current
 }
 
+private struct IPWhoIsResponse: Decodable {
+    let success: Bool?
+    let latitude: Double?
+    let longitude: Double?
+    let city: String?
+    let region: String?
+}
+
+private struct IPApiCoResponse: Decodable {
+    let latitude: Double?
+    let longitude: Double?
+    let city: String?
+    let region: String?
+}
+
 /// `CoreLocation`으로 현재 위치를 조회하고 Open-Meteo API에서 실시간 날씨·기온을 가져오는 서비스
 @MainActor
 final class WeatherService: NSObject, ObservableObject {
@@ -145,6 +160,7 @@ final class WeatherService: NSObject, ObservableObject {
     private let geocoder = CLGeocoder()
     private var refreshTimer: Timer?
     private var lastCoordinate: CLLocationCoordinate2D?
+    private var locationTimeoutTask: Task<Void, Never>?
 
     override init() {
         self.authorizationStatus = locationManager.authorizationStatus
@@ -161,11 +177,14 @@ final class WeatherService: NSObject, ObservableObject {
         scheduleRefreshTimer()
     }
 
-    /// 현재 좌표로 날씨와 시간대를 즉시 새로고침함
-    func refreshNow() {
+    /// 현재 위치와 날씨, 시간대를 즉시 새로고침함 (날씨 버튼 클릭 시 위치부터 재조회)
+    func refreshNow(forceLocationUpdate: Bool = true) {
         livePeriod = DayPeriod.current()
         guard isEnabled else { return }
-        if let coord = lastCoordinate {
+        if forceLocationUpdate {
+            lastCoordinate = nil
+            requestLocationAndRefresh()
+        } else if let coord = lastCoordinate {
             Task {
                 await fetchWeather(latitude: coord.latitude, longitude: coord.longitude)
             }
@@ -180,6 +199,8 @@ final class WeatherService: NSObject, ObservableObject {
         } else {
             refreshTimer?.invalidate()
             refreshTimer = nil
+            locationTimeoutTask?.cancel()
+            locationTimeoutTask = nil
             locationManager.stopUpdatingLocation()
         }
     }
@@ -188,7 +209,7 @@ final class WeatherService: NSObject, ObservableObject {
         refreshTimer?.invalidate()
         refreshTimer = Timer.scheduledTimer(withTimeInterval: 1800, repeats: true) { [weak self] _ in
             Task { @MainActor in
-                self?.refreshNow()
+                self?.refreshNow(forceLocationUpdate: false)
             }
         }
     }
@@ -198,12 +219,78 @@ final class WeatherService: NSObject, ObservableObject {
         switch authorizationStatus {
         case .notDetermined:
             locationManager.requestWhenInUseAuthorization()
+            scheduleIPFallbackAfterTimeout()
         case .authorized, .authorizedAlways:
             locationManager.requestLocation()
+            scheduleIPFallbackAfterTimeout()
         case .denied, .restricted:
-            break
+            Task {
+                await fetchLocationByIPAndUpdateWeather()
+            }
         @unknown default:
-            break
+            Task {
+                await fetchLocationByIPAndUpdateWeather()
+            }
+        }
+    }
+
+    /// 유선 랜(이더넷) 등으로 `CoreLocation` 응답이 지연될 때 5초 후 IP 기반 위치 조회로 자동 전환함
+    private func scheduleIPFallbackAfterTimeout() {
+        locationTimeoutTask?.cancel()
+        locationTimeoutTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 5_000_000_000)
+            guard !Task.isCancelled, let self else { return }
+            if self.lastCoordinate == nil {
+                await self.fetchLocationByIPAndUpdateWeather()
+            }
+        }
+    }
+
+    /// Wi-Fi가 꺼진 유선 랜 환경 등에서 IP 기반 위치(위도·경도·도시)를 조회해 날씨를 업데이트함
+    private func fetchLocationByIPAndUpdateWeather() async {
+        var resolved = await queryIPWhoIs()
+        if resolved == nil {
+            resolved = await queryIPApiCo()
+        }
+        if let result = resolved {
+            let coord = CLLocationCoordinate2D(latitude: result.latitude, longitude: result.longitude)
+            lastCoordinate = coord
+            if let city = result.city, !city.isEmpty {
+                locationName = city
+            }
+            await fetchWeather(latitude: coord.latitude, longitude: coord.longitude)
+        }
+    }
+
+    private func queryIPWhoIs() async -> (latitude: Double, longitude: Double, city: String?)? {
+        guard let url = URL(string: "https://ipwho.is/") else { return nil }
+        do {
+            var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10)
+            request.setValue("GoogleChat-macOS", forHTTPHeaderField: "User-Agent")
+            let (data, _) = try await URLSession.shared.data(for: request)
+            let decoded = try JSONDecoder().decode(IPWhoIsResponse.self, from: data)
+            guard decoded.success != false,
+                  let lat = decoded.latitude,
+                  let lon = decoded.longitude else { return nil }
+            let city = (decoded.city?.isEmpty == false) ? decoded.city : decoded.region
+            return (lat, lon, city)
+        } catch {
+            return nil
+        }
+    }
+
+    private func queryIPApiCo() async -> (latitude: Double, longitude: Double, city: String?)? {
+        guard let url = URL(string: "https://ipapi.co/json/") else { return nil }
+        do {
+            var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10)
+            request.setValue("GoogleChat-macOS", forHTTPHeaderField: "User-Agent")
+            let (data, _) = try await URLSession.shared.data(for: request)
+            let decoded = try JSONDecoder().decode(IPApiCoResponse.self, from: data)
+            guard let lat = decoded.latitude, let lon = decoded.longitude else { return nil }
+            let city = (decoded.city?.isEmpty == false) ? decoded.city : decoded.region
+            return (lat, lon, city)
+        } catch {
+            return nil
         }
     }
 
@@ -218,7 +305,8 @@ final class WeatherService: NSObject, ObservableObject {
         guard let url = URL(string: urlString) else { return }
 
         do {
-            let (data, _) = try await URLSession.shared.data(from: url)
+            let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10)
+            let (data, _) = try await URLSession.shared.data(for: request)
             let decoded = try JSONDecoder().decode(OpenMeteoResponse.self, from: data)
             temperatureCelsius = decoded.current.temperature_2m
             liveCondition = Self.mapWeatherCode(decoded.current.weather_code)
@@ -267,8 +355,13 @@ extension WeatherService: CLLocationManagerDelegate {
         let status = manager.authorizationStatus
         Task { @MainActor in
             self.authorizationStatus = status
-            if self.isEnabled && (status == .authorized || status == .authorizedAlways) {
+            guard self.isEnabled else { return }
+            if status == .authorized || status == .authorizedAlways {
                 manager.requestLocation()
+                self.scheduleIPFallbackAfterTimeout()
+            } else if status == .denied || status == .restricted {
+                self.locationTimeoutTask?.cancel()
+                await self.fetchLocationByIPAndUpdateWeather()
             }
         }
     }
@@ -277,6 +370,7 @@ extension WeatherService: CLLocationManagerDelegate {
         guard let location = locations.last else { return }
         let coord = location.coordinate
         Task { @MainActor in
+            self.locationTimeoutTask?.cancel()
             self.lastCoordinate = coord
             self.updateLocationName(for: location)
             await self.fetchWeather(latitude: coord.latitude, longitude: coord.longitude)
@@ -284,6 +378,11 @@ extension WeatherService: CLLocationManagerDelegate {
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-        // Ignore transient CoreLocation errors
+        Task { @MainActor in
+            self.locationTimeoutTask?.cancel()
+            if self.lastCoordinate == nil && self.isEnabled {
+                await self.fetchLocationByIPAndUpdateWeather()
+            }
+        }
     }
 }
