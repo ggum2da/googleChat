@@ -198,13 +198,6 @@
       margin-left: 12px;
     }
     .history-links a:hover { text-decoration: underline; }
-    .checksum {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 11px;
-      color: var(--text-sub);
-      margin-top: 10px;
-      word-break: break-all;
-    }
     .empty-state {
       color: var(--text-sub);
       font-size: 14px;
@@ -244,7 +237,7 @@
   <script>
     const APP_CONFIG = {
       name: "Google Chat",
-      description: "macOS 전용 Google Chat 데스크톱 웹앱 · 공식 배포 및 릴리즈 노트",
+      description: "macOS 전용 Google Chat 데스크톱 앱 배포 및 릴리즈 노트",
       minOS: "macOS 14.0 (Sonoma) 이상",
       githubOwner: "ggum2da",
       githubRepo: "googleChat",
@@ -351,7 +344,6 @@
       const buttonLabel = asset
         ? `macOS용 다운로드 (Universal${sizeText ? " · " + sizeText : ""})`
         : "GitHub 릴리즈에서 다운로드";
-      const digest = asset && asset.digest ? asset.digest : "";
 
       document.getElementById("latest-section").innerHTML = `
         <div class="latest-header">
@@ -364,10 +356,10 @@
           <a class="btn-secondary" href="${release.html_url}" target="_blank" rel="noopener">GitHub 릴리즈 노트 보기</a>
         </div>
         <div class="release-notes">${renderMarkdownNotes(release.body)}</div>
-        ${digest ? `<div class="checksum">Digest: ${escapeHtml(digest)}</div>` : ""}
         <div class="notice-box">
-          💡 <strong>설치 안내:</strong> 다운로드한 <code>.dmg</code> 파일을 연 뒤 <strong>GoogleChat.app</strong>을 <strong>Applications(응용 프로그램)</strong> 폴더로 드래그하세요.<br/>
-          처음 실행 시 보안 경고가 뜨면 <strong>시스템 설정 &gt; 개인정보 보호 및 보안 &gt; 확인 없이 열기</strong>를 누르거나 <code>xattr -cr /Applications/GoogleChat.app</code>을 실행하세요.
+        <strong><h2 color='red'>🚨꼭 읽어주세요!!!</h2></strong>
+          💡 <strong>설치 안내:</strong><br> - 다운로드한 <code>.dmg</code> 파일을 연 뒤 <strong>GoogleChat.app</strong>을 <strong>Applications(응용 프로그램)</strong> 폴더로 드래그하세요.<br/>
+          - 처음 실행 시 보안 경고가 뜨면 <strong>시스템 설정 &gt; 개인정보 보호 및 보안 &gt; 확인 없이 열기</strong>를 누르거나 <code>xattr -cr /Applications/GoogleChat.app</code>을 실행하세요.
         </div>
       `;
     }
