@@ -1,17 +1,22 @@
-# Google Chat for macOS
+# Google Chat for macOS (v1.1.0)
 
 SwiftUI와 `WKWebView`로 제작한 macOS용 Google Chat 데스크톱 웹앱입니다.
 
 ## 주요 기능
 
 - **Google 로그인 및 세션 유지**: macOS Safari 호환 User-Agent 및 기본 쿠키 저장소(`WKWebsiteDataStore.default()`)를 통해 로그인 상태를 유지합니다.
-- **외부 링크 분리**: Google Chat 및 Google 인증 페이지는 앱 내에서 열고, 채팅방에 공유된 외부 링크는 macOS 기본 브라우저로 엽니다.
+- **외부 링크 분리**: Google Chat 및 Google 인증/Workspace 페이지는 앱 내에서 열고, 채팅방에 공유된 외부 링크는 macOS 기본 브라우저로 엽니다.
 - **파일 업로드 / 다운로드**: macOS 기본 파일 선택/저장 패널(`NSOpenPanel` / `NSSavePanel`)을 지원합니다.
 - **macOS 알림 및 Dock 배지**: 웹 알림을 macOS 알림 센터로 전달하며, 읽지 않은 메시지 수를 Dock 아이콘 배지에 표시합니다.
-- **설정 및 테마 (`⌘,`)**: 네이티브 앱 UI의 테마 색상(7가지 프리셋)과 화면 모드(시스템 설정 / 라이트 / 다크)를 변경할 수 있습니다.
+- **설정 및 테마 (`⌘,`)**:
+  - 네이티브 앱 UI의 테마 색상(7가지 프리셋) 및 화면 모드(시스템 설정 / 라이트 / 다크, 웹뷰 배경색 연동) 변경
+  - **네비게이션 바 날씨 효과**: 현재 위치(`CoreLocation`)와 시간대(낮 / 오후 노을 / 밤)에 맞춘 상단 툴바 배경색 및 날씨 애니메이션(ON/OFF 및 미리보기 지원)
+- **인앱 업데이트 (`최신버전 확인...`)**: 상단 앱 메뉴에서 GitHub Releases(`ggum2da/googleChat`)를 확인해 새 버전 다운로드 및 자동 재시작 업데이트를 진행합니다.
+- **Google 캘린더 바로가기 (`⇧⌘C`)**: 상단 툴바 캘린더 버튼으로 앱 내에서 Google 캘린더를 바로 열 수 있습니다.
 - **단축키**:
   - `⌘R`: 새로고침
   - `⇧⌘H`: Google Chat 홈으로 이동
+  - `⇧⌘C`: Google 캘린더 열기
   - `⌘[` / `⌘]`: 뒤로 / 앞으로
   - `⌘+` / `⌘-` / `⌘0`: 확대 / 축소 / 원래 크기
   - `⌘,`: 설정 열기
@@ -19,20 +24,14 @@ SwiftUI와 `WKWebView`로 제작한 macOS용 Google Chat 데스크톱 웹앱입�
 
 ---
 
-## 설치 방법
+## 다운로드 및 설치 방법
 
-1. 배포 파일 [`dist/GoogleChat-1.0.dmg`](dist/GoogleChat-1.0.dmg)를 더블클릭하여 엽니다.
-2. 열린 창에서 **`GoogleChat.app`을 `Applications` 폴더로 드래그**하여 복사합니다.
-3. **응용 프로그램(Applications)** 폴더 또는 Spotlight(`⌘ Space`)에서 `GoogleChat`을 실행합니다.
+1. **다운로드 페이지**([https://ggum2da.github.io/googleChat/](https://ggum2da.github.io/googleChat/))에서 최신 버전 `.dmg` 파일을 다운로드합니다.
+2. 다운로드한 `.dmg` 파일을 더블클릭하여 엽니다.
+3. 열린 창에서 **`GoogleChat.app`을 `Applications` 폴더로 드래그**하여 복사합니다.
+4. **응용 프로그램(Applications)** 폴더 또는 Spotlight(`⌘ Space`)에서 `GoogleChat`을 실행합니다.
 
 - **지원 환경**: macOS 14.0 (Sonoma) 이상 / Apple Silicon (`arm64`) 및 Intel (`x86_64`) 유니버설 지원
-
----
-
-## 다른 사람에게 공유하는 방법
-
-1. 프로젝트 폴더의 **`dist/GoogleChat-1.0.dmg`** 파일을 메신저, 클라우드 드라이브, 이메일 등으로 전달합니다.
-2. 받는 분은 위 **설치 방법**과 동일하게 `.dmg`를 열어 `Applications` 폴더로 드래그해 설치하면 됩니다.
 
 ### 처음 실행 시 보안 경고(Gatekeeper)가 표시되는 경우
 
@@ -61,3 +60,16 @@ xcodebuild -project GoogleChat.xcodeproj \
   -derivedDataPath .build \
   build
 ```
+
+### `.dmg` 설치 파일 수동 생성하기
+
+```bash
+mkdir -p /tmp/dmg-stage dist
+cp -R .build/Build/Products/Release/GoogleChat.app /tmp/dmg-stage/
+ln -s /Applications /tmp/dmg-stage/Applications
+
+hdiutil create -volname "Google Chat" -srcfolder /tmp/dmg-stage -ov -format UDZO dist/GoogleChat-1.1.0.dmg
+rm -rf /tmp/dmg-stage
+```
+
+*(GUI로 만들 때는 Finder에서 새 폴더에 `GoogleChat.app`과 `Applications` 가상본을 넣은 뒤, **디스크 유틸리티 > 파일 > 새로운 이미지 > 폴더에서 이미지...**를 사용하면 됩니다.)*
