@@ -82,28 +82,43 @@ final class WebViewController: NSObject, ObservableObject {
             window.__googleChatScrollFixInstalled = true;
 
             let guardUntil = 0;
+            let savedListScrollTop = null;
+            let listGuardUntil = 0;
+            let wasInChatRoom = false;
+
+            function getListContainer() {
+                const list = document.querySelectorAll('div[jsname="j19Rqc"]');
+                for (const el of list) {
+                    if (el.clientHeight > 0) return el;
+                }
+                return null;
+            }
+
+            function restoreListScroll() {
+                if (savedListScrollTop === null) return;
+                const el = getListContainer();
+                if (!el) return;
+                const target = Math.min(savedListScrollTop, Math.max(0, el.scrollHeight - el.clientHeight));
+                if (Math.abs(el.scrollTop - target) > 4) {
+                    el.scrollTop = target;
+                }
+            }
+
+            function triggerListRestore() {
+                if (savedListScrollTop === null) return;
+                listGuardUntil = Date.now() + 1200;
+                [0, 30, 80, 180, 350, 600, 900].forEach((delay) => {
+                    setTimeout(() => {
+                        if (Date.now() <= listGuardUntil) {
+                            restoreListScroll();
+                        }
+                    }, delay);
+                });
+            }
 
             function getTargetContainers() {
-                const specific = Array.from(document.querySelectorAll('div[jsname="iyUusd"]'))
+                return Array.from(document.querySelectorAll('div[jsname="iyUusd"]'))
                     .filter(el => el.scrollHeight > el.clientHeight + 20);
-                if (specific.length > 0) {
-                    return specific;
-                }
-
-                const root = document.querySelector('[role="main"]') || document.body;
-                if (!root) return [];
-                const result = [];
-                const candidates = root.querySelectorAll('div, c-wiz, section');
-                for (const el of candidates) {
-                    if (el.isContentEditable || el.getAttribute('role') === 'textbox') continue;
-                    const style = window.getComputedStyle(el);
-                    const oy = style.overflowY;
-                    if (oy !== 'auto' && oy !== 'scroll') continue;
-                    if (el.scrollHeight > el.clientHeight + 40 && el.clientHeight > 160) {
-                        result.push(el);
-                    }
-                }
-                return result;
             }
 
             function snapToBottom(el) {
@@ -138,17 +153,24 @@ final class WebViewController: NSObject, ObservableObject {
             // 사용자가 직접 휠로 스크롤할 때는 가드를 즉시 해제
             document.addEventListener('wheel', function() {
                 guardUntil = 0;
+                listGuardUntil = 0;
             }, { capture: true, passive: true });
 
+            // 채팅 목록(div[jsname="j19Rqc"])에서 방을 클릭할 때 현재 스크롤 위치 저장
+            document.addEventListener('pointerdown', function(e) {
+                const listEl = e.target && e.target.closest ? e.target.closest('div[jsname="j19Rqc"]') : null;
+                if (listEl && listEl.clientHeight > 0) {
+                    savedListScrollTop = listEl.scrollTop;
+                }
+            }, true);
+
             document.addEventListener('scroll', function(e) {
-                if (Date.now() > guardUntil) return;
                 const el = e.target;
                 if (!el || el === document || el === window) return;
-                if (el.isContentEditable || (el.getAttribute && el.getAttribute('role') === 'textbox')) return;
-                const isTarget = (el.getAttribute && el.getAttribute('jsname') === 'iyUusd')
-                    || (el.scrollHeight > el.clientHeight + 40 && el.clientHeight > 160);
-                if (isTarget) {
+                if (Date.now() <= guardUntil && el.getAttribute && el.getAttribute('jsname') === 'iyUusd') {
                     snapToBottom(el);
+                } else if (Date.now() <= listGuardUntil && el.getAttribute && el.getAttribute('jsname') === 'j19Rqc') {
+                    restoreListScroll();
                 }
             }, true);
 
@@ -202,16 +224,27 @@ final class WebViewController: NSObject, ObservableObject {
             window.addEventListener('popstate', triggerBottomGuard);
             window.addEventListener('hashchange', triggerBottomGuard);
 
-            // 새 채팅방 스크롤 컨테이너(div[jsname="iyUusd"]) 마운트 시 바닥 고정
+            // 새 채팅방(iyUusd) 진입 및 채팅 목록(j19Rqc) 복귀 감지
             const seenContainers = new WeakSet();
             function checkNewContainers() {
-                const list = document.querySelectorAll('div[jsname="iyUusd"]');
-                for (const el of list) {
-                    if (!seenContainers.has(el)) {
-                        seenContainers.add(el);
-                        triggerBottomGuard();
-                        break;
+                const rooms = Array.from(document.querySelectorAll('div[jsname="iyUusd"]'))
+                    .filter(el => el.clientHeight > 0);
+                if (rooms.length > 0) {
+                    wasInChatRoom = true;
+                    for (const el of rooms) {
+                        if (!seenContainers.has(el)) {
+                            seenContainers.add(el);
+                            triggerBottomGuard();
+                            break;
+                        }
                     }
+                    return;
+                }
+
+                const listEl = getListContainer();
+                if (listEl && wasInChatRoom) {
+                    wasInChatRoom = false;
+                    triggerListRestore();
                 }
             }
             const roomObserver = new MutationObserver(checkNewContainers);
