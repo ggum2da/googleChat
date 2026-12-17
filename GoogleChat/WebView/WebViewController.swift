@@ -74,6 +74,162 @@ final class WebViewController: NSObject, ObservableObject {
 
     /// 앱의 메인 `WKWebView` 인스턴스
     let webView: WKWebView
+    /// 메시지 전송 시 채팅 스크롤 컨테이너(`div[jsname="iyUusd"]`)가 위로 튀는 현상을 방지하고 맨 아래로 유지하는 스크립트
+    private static var scrollFixUserScript: WKUserScript {
+        let source = """
+        (function() {
+            if (window.__googleChatScrollFixInstalled) return;
+            window.__googleChatScrollFixInstalled = true;
+
+            let guardUntil = 0;
+
+            function getTargetContainers() {
+                const specific = Array.from(document.querySelectorAll('div[jsname="iyUusd"]'))
+                    .filter(el => el.scrollHeight > el.clientHeight + 20);
+                if (specific.length > 0) {
+                    return specific;
+                }
+
+                const root = document.querySelector('[role="main"]') || document.body;
+                if (!root) return [];
+                const result = [];
+                const candidates = root.querySelectorAll('div, c-wiz, section');
+                for (const el of candidates) {
+                    if (el.isContentEditable || el.getAttribute('role') === 'textbox') continue;
+                    const style = window.getComputedStyle(el);
+                    const oy = style.overflowY;
+                    if (oy !== 'auto' && oy !== 'scroll') continue;
+                    if (el.scrollHeight > el.clientHeight + 40 && el.clientHeight > 160) {
+                        result.push(el);
+                    }
+                }
+                return result;
+            }
+
+            function snapToBottom(el) {
+                const style = window.getComputedStyle(el);
+                if (style.flexDirection === 'column-reverse') {
+                    if (el.scrollTop !== 0) el.scrollTop = 0;
+                } else {
+                    const maxTop = el.scrollHeight - el.clientHeight;
+                    if (maxTop > 0 && el.scrollTop < maxTop - 8) {
+                        el.scrollTop = el.scrollHeight;
+                    }
+                }
+            }
+
+            function snapAllToBottom() {
+                for (const el of getTargetContainers()) {
+                    snapToBottom(el);
+                }
+            }
+
+            function triggerBottomGuard() {
+                guardUntil = Date.now() + 1800;
+                [0, 20, 60, 120, 220, 380, 600, 900, 1300, 1700].forEach((delay) => {
+                    setTimeout(() => {
+                        if (Date.now() <= guardUntil) {
+                            snapAllToBottom();
+                        }
+                    }, delay);
+                });
+            }
+
+            // 사용자가 직접 휠로 스크롤할 때는 가드를 즉시 해제
+            document.addEventListener('wheel', function() {
+                guardUntil = 0;
+            }, { capture: true, passive: true });
+
+            document.addEventListener('scroll', function(e) {
+                if (Date.now() > guardUntil) return;
+                const el = e.target;
+                if (!el || el === document || el === window) return;
+                if (el.isContentEditable || (el.getAttribute && el.getAttribute('role') === 'textbox')) return;
+                const isTarget = (el.getAttribute && el.getAttribute('jsname') === 'iyUusd')
+                    || (el.scrollHeight > el.clientHeight + 40 && el.clientHeight > 160);
+                if (isTarget) {
+                    snapToBottom(el);
+                }
+            }, true);
+
+            document.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    const target = e.target;
+                    if (target && (target.isContentEditable || (target.getAttribute && target.getAttribute('role') === 'textbox'))) {
+                        triggerBottomGuard();
+                    }
+                }
+            }, true);
+
+            document.addEventListener('input', function(e) {
+                const target = e.target;
+                if (!target || (!target.isContentEditable && target.getAttribute?.('role') !== 'textbox')) return;
+                const text = (target.innerText || target.textContent || '').trim();
+                if (text.length === 0) {
+                    triggerBottomGuard();
+                }
+            }, true);
+
+            document.addEventListener('click', function(e) {
+                const nav = e.target && e.target.closest ? e.target.closest('[role="navigation"]') : null;
+                if (nav) {
+                    triggerBottomGuard();
+                    return;
+                }
+                const btn = e.target && e.target.closest
+                    ? e.target.closest('button, [role="button"]')
+                    : null;
+                if (!btn) return;
+                const label = (btn.getAttribute('aria-label') || btn.getAttribute('data-tooltip') || '').toLowerCase();
+                if (label.includes('보내기') || label.includes('send')) {
+                    triggerBottomGuard();
+                }
+            }, true);
+
+            // SPA 라우팅 전환(채팅방 이동) 감지
+            const origPushState = history.pushState;
+            const origReplaceState = history.replaceState;
+            history.pushState = function() {
+                const res = origPushState.apply(this, arguments);
+                triggerBottomGuard();
+                return res;
+            };
+            history.replaceState = function() {
+                const res = origReplaceState.apply(this, arguments);
+                triggerBottomGuard();
+                return res;
+            };
+            window.addEventListener('popstate', triggerBottomGuard);
+            window.addEventListener('hashchange', triggerBottomGuard);
+
+            // 새 채팅방 스크롤 컨테이너(div[jsname="iyUusd"]) 마운트 시 바닥 고정
+            const seenContainers = new WeakSet();
+            function checkNewContainers() {
+                const list = document.querySelectorAll('div[jsname="iyUusd"]');
+                for (const el of list) {
+                    if (!seenContainers.has(el)) {
+                        seenContainers.add(el);
+                        triggerBottomGuard();
+                        break;
+                    }
+                }
+            }
+            const roomObserver = new MutationObserver(checkNewContainers);
+            if (document.body) {
+                roomObserver.observe(document.body, { childList: true, subtree: true });
+            } else {
+                document.addEventListener('DOMContentLoaded', () => {
+                    if (document.body) {
+                        roomObserver.observe(document.body, { childList: true, subtree: true });
+                    }
+                });
+            }
+            checkNewContainers();
+        })();
+        """
+        return WKUserScript(source: source, injectionTime: .atDocumentEnd, forMainFrameOnly: false)
+    }
+
     /// Google OAuth 등 프로그래밍 방식 팝업을 담는 보조 창 목록
     private var popupWindows: [NSWindow] = []
     private var observations: [NSKeyValueObservation] = []
@@ -83,6 +239,7 @@ final class WebViewController: NSObject, ObservableObject {
     override init() {
         let contentController = WKUserContentController()
         contentController.addUserScript(NotificationBridge.shared.userScript)
+        contentController.addUserScript(Self.scrollFixUserScript)
         contentController.add(NotificationBridge.shared, name: NotificationBridge.notificationHandlerName)
         contentController.add(NotificationBridge.shared, name: NotificationBridge.badgeHandlerName)
 
