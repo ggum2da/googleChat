@@ -74,7 +74,7 @@ final class WebViewController: NSObject, ObservableObject {
 
     /// 앱의 메인 `WKWebView` 인스턴스
     let webView: WKWebView
-    /// 메시지 전송 시 채팅 스크롤 컨테이너(`div[jsname="iyUusd"]`)가 위로 튀는 현상을 방지하고 맨 아래로 유지하는 스크립트
+    /// 메시지 전송·수신 및 채팅방 진입 시 채팅 스크롤 컨테이너(`div[jsname="iyUusd"]`)의 스크롤 앵커링을 방지하고 맨 아래로 유지하는 스크립트
     private static var scrollFixUserScript: WKUserScript {
         let source = """
         (function() {
@@ -85,6 +85,9 @@ final class WebViewController: NSObject, ObservableObject {
             let savedListScrollTop = null;
             let listGuardUntil = 0;
             let wasInChatRoom = false;
+            let lastUserScrollAt = 0;
+            let isPointerDragging = false;
+            const atBottomMap = new WeakMap();
 
             function getListContainer() {
                 const list = document.querySelectorAll('div[jsname="j19Rqc"]');
@@ -121,6 +124,15 @@ final class WebViewController: NSObject, ObservableObject {
                     .filter(el => el.scrollHeight > el.clientHeight + 20);
             }
 
+            function isNearBottom(el) {
+                const style = window.getComputedStyle(el);
+                if (style.flexDirection === 'column-reverse') {
+                    return Math.abs(el.scrollTop) <= 80;
+                }
+                const maxTop = el.scrollHeight - el.clientHeight;
+                return maxTop <= 0 || (maxTop - el.scrollTop) <= 80;
+            }
+
             function snapToBottom(el) {
                 const style = window.getComputedStyle(el);
                 if (style.flexDirection === 'column-reverse') {
@@ -141,6 +153,9 @@ final class WebViewController: NSObject, ObservableObject {
 
             function triggerBottomGuard() {
                 guardUntil = Date.now() + 1800;
+                for (const el of getTargetContainers()) {
+                    atBottomMap.set(el, true);
+                }
                 [0, 20, 60, 120, 220, 380, 600, 900, 1300, 1700].forEach((delay) => {
                     setTimeout(() => {
                         if (Date.now() <= guardUntil) {
@@ -150,31 +165,48 @@ final class WebViewController: NSObject, ObservableObject {
                 });
             }
 
-            // 사용자가 직접 휠로 스크롤할 때는 가드를 즉시 해제
+            // 사용자가 직접 휠로 스크롤할 때는 가드를 즉시 해제하고 사용자 스크롤 시각 기록
             document.addEventListener('wheel', function() {
                 guardUntil = 0;
                 listGuardUntil = 0;
+                lastUserScrollAt = Date.now();
             }, { capture: true, passive: true });
 
             // 채팅 목록(div[jsname="j19Rqc"])에서 방을 클릭할 때 현재 스크롤 위치 저장
             document.addEventListener('pointerdown', function(e) {
+                isPointerDragging = true;
+                lastUserScrollAt = Date.now();
                 const listEl = e.target && e.target.closest ? e.target.closest('div[jsname="j19Rqc"]') : null;
                 if (listEl && listEl.clientHeight > 0) {
                     savedListScrollTop = listEl.scrollTop;
                 }
             }, true);
 
+            document.addEventListener('pointerup', function() {
+                isPointerDragging = false;
+            }, true);
+
             document.addEventListener('scroll', function(e) {
                 const el = e.target;
                 if (!el || el === document || el === window) return;
-                if (Date.now() <= guardUntil && el.getAttribute && el.getAttribute('jsname') === 'iyUusd') {
-                    snapToBottom(el);
+                if (el.getAttribute && el.getAttribute('jsname') === 'iyUusd') {
+                    if (Date.now() <= guardUntil) {
+                        snapToBottom(el);
+                        atBottomMap.set(el, true);
+                    } else if (isNearBottom(el)) {
+                        atBottomMap.set(el, true);
+                    } else if (isPointerDragging || (Date.now() - lastUserScrollAt) <= 500) {
+                        atBottomMap.set(el, false);
+                    }
                 } else if (Date.now() <= listGuardUntil && el.getAttribute && el.getAttribute('jsname') === 'j19Rqc') {
                     restoreListScroll();
                 }
             }, true);
 
             document.addEventListener('keydown', function(e) {
+                if (e.key === 'PageUp' || e.key === 'Home' || e.key === 'ArrowUp') {
+                    lastUserScrollAt = Date.now();
+                }
                 if (e.key === 'Enter' && !e.shiftKey) {
                     const target = e.target;
                     if (target && (target.isContentEditable || (target.getAttribute && target.getAttribute('role') === 'textbox'))) {
@@ -224,9 +256,9 @@ final class WebViewController: NSObject, ObservableObject {
             window.addEventListener('popstate', triggerBottomGuard);
             window.addEventListener('hashchange', triggerBottomGuard);
 
-            // 새 채팅방(iyUusd) 진입 및 채팅 목록(j19Rqc) 복귀 감지
+            // 새 채팅방(iyUusd) 진입, 타인 메시지 수신으로 인한 DOM 변경, 채팅 목록(j19Rqc) 복귀 감지
             const seenContainers = new WeakSet();
-            function checkNewContainers() {
+            function checkNewContainers(mutations) {
                 const rooms = Array.from(document.querySelectorAll('div[jsname="iyUusd"]'))
                     .filter(el => el.clientHeight > 0);
                 if (rooms.length > 0) {
@@ -234,8 +266,22 @@ final class WebViewController: NSObject, ObservableObject {
                     for (const el of rooms) {
                         if (!seenContainers.has(el)) {
                             seenContainers.add(el);
+                            atBottomMap.set(el, true);
                             triggerBottomGuard();
-                            break;
+                            return;
+                        }
+                    }
+                    // 타인이 새 메시지를 올려 채팅방 DOM이 변경된 경우, 직전에 맨 아래에 있었다면 스크롤 앵커링 방지
+                    if (Array.isArray(mutations) && mutations.length > 0) {
+                        for (const el of rooms) {
+                            if (atBottomMap.get(el) === false) continue;
+                            const hasRoomMutation = mutations.some((m) =>
+                                m.target && (m.target === el || el.contains(m.target))
+                            );
+                            if (hasRoomMutation) {
+                                triggerBottomGuard();
+                                break;
+                            }
                         }
                     }
                     return;
@@ -294,6 +340,7 @@ final class WebViewController: NSObject, ObservableObject {
 
         super.init()
 
+        NotificationBridge.shared.webView = webView
         webView.navigationDelegate = self
         webView.uiDelegate = self
         setupObservers()

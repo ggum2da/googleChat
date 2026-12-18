@@ -5,6 +5,7 @@ import SwiftUI
 struct SettingsView: View {
     @ObservedObject var themeManager: ThemeManager
     @ObservedObject var weatherService: WeatherService
+    @ObservedObject private var notificationBridge = NotificationBridge.shared
 
     private let columns = [
         GridItem(.adaptive(minimum: 120), spacing: 10)
@@ -110,10 +111,37 @@ struct SettingsView: View {
             } header: {
                 Text("날씨 효과")
             }
+
+            Section {
+                HStack {
+                    Text("macOS 알림 상태")
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Text(notificationBridge.lastStatusMessage)
+                        .font(.system(size: 12))
+                }
+
+                HStack {
+                    Button("테스트 알림 보내기") {
+                        notificationBridge.sendTestNotification()
+                    }
+                    Spacer()
+                    Button("상태 새로고침") {
+                        Task {
+                            await notificationBridge.refreshNotificationStatus()
+                        }
+                    }
+                }
+            } header: {
+                Text("알림 진단")
+            }
         }
         .formStyle(.grouped)
-        .frame(width: 460, height: 500)
+        .frame(width: 460, height: 610)
         .tint(themeManager.themeColor.color)
+        .task {
+            await notificationBridge.refreshNotificationStatus()
+        }
     }
 
     /// 설정 창에 표시할 현재 위치·시간대·날씨·기온 요약 문자열
