@@ -88,12 +88,20 @@ final class NotificationBridge: NSObject, ObservableObject, WKScriptMessageHandl
 
             function postNativeNotification(title, options, notifId) {
                 const opts = options || {};
+                let dataStr = '';
+                try {
+                    if (opts.data !== undefined && opts.data !== null) {
+                        dataStr = typeof opts.data === 'string' ? opts.data : JSON.stringify(opts.data);
+                        if (dataStr.length > 2048) dataStr = dataStr.slice(0, 2048);
+                    }
+                } catch (e) {}
                 try {
                     window.webkit.messageHandlers.\(Self.notificationHandlerName).postMessage({
                         notifId: String(notifId || ''),
                         title: String(title || 'Google Chat'),
                         body: String(opts.body || ''),
-                        tag: String(opts.tag || '')
+                        tag: String(opts.tag || ''),
+                        data: dataStr
                     });
                 } catch (e) {}
             }
@@ -204,29 +212,44 @@ final class NotificationBridge: NSObject, ObservableObject, WKScriptMessageHandl
                 };
             }
 
-            function tryNavigateToChatRoom(title, tag) {
+            function tryNavigateToChatRoom(title, tag, dataStr) {
                 const cleanTitle = (title || '').trim();
                 const cleanTag = (tag || '').trim();
+                const cleanData = (dataStr || '').trim();
+                const idSource = [cleanTag, cleanData].filter(Boolean).join(' ');
 
                 const candidates = Array.from(document.querySelectorAll(
                     '[role="navigation"] [role="listitem"], [role="navigation"] [role="treeitem"], div[jsname="j19Rqc"] [role="listitem"], [data-group-id]'
                 ));
-                if (candidates.length === 0) return false;
 
-                if (cleanTag) {
-                    const tagParts = cleanTag.split(/[\\/:|\\s]+/).filter(p => p.length >= 6);
+                // 1. tag / options.data 내 고유 ID(스페이스·DM ID)로 우선 탐색 (방 이름 변경에도 유지)
+                if (idSource && candidates.length > 0) {
+                    const idTokens = idSource
+                        .split(/[\\/:|\\s,"'{}\\[\\]]+/)
+                        .filter(p => p.length >= 6 && !/^(https?|chat\\.google\\.com|google\\.com)$/i.test(p));
                     for (const el of candidates) {
                         const groupId = el.getAttribute('data-group-id') || '';
                         const jsdata = el.getAttribute('jsdata') || '';
+                        const dataId = el.getAttribute('data-id') || el.getAttribute('id') || '';
                         const href = el.getAttribute('href') || (el.querySelector('a') ? (el.querySelector('a').getAttribute('href') || '') : '');
-                        const combined = groupId + ' ' + jsdata + ' ' + href;
-                        if (tagParts.some(part => combined.includes(part))) {
+                        const combined = groupId + ' ' + jsdata + ' ' + dataId + ' ' + href;
+                        if (idTokens.some(part => combined.includes(part))) {
                             el.click();
                             return true;
                         }
                     }
                 }
 
+                // 2. 가상 스크롤 등으로 DOM에 없지만 options.data에 Google Chat 방 URL이 직접 포함된 경우 이동
+                const urlMatch = idSource.match(/https:\\/\\/chat\\.google\\.com\\/(?:u\\/\\d+\\/)?(?:room|dm|chat|app)\\/[^\\s"'}]+/i);
+                if (urlMatch && urlMatch[0]) {
+                    window.location.href = urlMatch[0];
+                    return true;
+                }
+
+                if (candidates.length === 0) return false;
+
+                // 3. 알림 title 매칭 (전체 일치 → 구분자 분리 토큰 일치 순)
                 if (cleanTitle && cleanTitle !== 'Google Chat') {
                     const lowerTitle = cleanTitle.toLowerCase();
                     for (const el of candidates) {
@@ -237,18 +260,27 @@ final class NotificationBridge: NSObject, ObservableObject, WKScriptMessageHandl
                             return true;
                         }
                     }
-                    for (const el of candidates) {
-                        const text = (el.innerText || '').toLowerCase();
-                        if (text.includes(lowerTitle)) {
-                            el.click();
-                            return true;
+                    const variants = Array.from(new Set(
+                        [cleanTitle].concat(cleanTitle.split(/\\s*[-:|,()]\\s*/))
+                            .map(v => v.trim().toLowerCase())
+                            .filter(v => v.length >= 2 && v !== 'google chat')
+                    )).sort((a, b) => b.length - a.length);
+
+                    for (const variant of variants) {
+                        for (const el of candidates) {
+                            const label = (el.getAttribute('aria-label') || '').toLowerCase();
+                            const text = (el.innerText || '').toLowerCase();
+                            if (label.includes(variant) || text.includes(variant)) {
+                                el.click();
+                                return true;
+                            }
                         }
                     }
                 }
                 return false;
             }
 
-            function handleNotifClickInCurrentFrame(notifId, title, tag) {
+            function handleNotifClickInCurrentFrame(notifId, title, tag, dataStr) {
                 let handled = false;
                 if (notifId && window.__gcNotifMap && window.__gcNotifMap[notifId]) {
                     const instance = window.__gcNotifMap[notifId];
@@ -257,7 +289,7 @@ final class NotificationBridge: NSObject, ObservableObject, WKScriptMessageHandl
                     } catch (e) {}
                 }
                 if (!handled) {
-                    tryNavigateToChatRoom(title, tag);
+                    tryNavigateToChatRoom(title, tag, dataStr);
                 }
                 return handled;
             }
@@ -265,12 +297,12 @@ final class NotificationBridge: NSObject, ObservableObject, WKScriptMessageHandl
             window.addEventListener('message', function(event) {
                 const data = event && event.data;
                 if (data && data.__gcNotifClick === true) {
-                    handleNotifClickInCurrentFrame(data.notifId || '', data.title || '', data.tag || '');
+                    handleNotifClickInCurrentFrame(data.notifId || '', data.title || '', data.tag || '', data.data || '');
                 }
             });
 
-            window.__triggerGoogleChatNotificationClick = function(notifId, title, tag) {
-                handleNotifClickInCurrentFrame(notifId, title, tag);
+            window.__triggerGoogleChatNotificationClick = function(notifId, title, tag, dataStr) {
+                handleNotifClickInCurrentFrame(notifId, title, tag, dataStr);
                 try {
                     const frames = document.querySelectorAll('iframe');
                     for (const frame of frames) {
@@ -279,7 +311,8 @@ final class NotificationBridge: NSObject, ObservableObject, WKScriptMessageHandl
                                 __gcNotifClick: true,
                                 notifId: notifId || '',
                                 title: title || '',
-                                tag: tag || ''
+                                tag: tag || '',
+                                data: dataStr || ''
                             }, '*');
                         }
                     }
@@ -343,6 +376,7 @@ final class NotificationBridge: NSObject, ObservableObject, WKScriptMessageHandl
             let resolvedTitle = (title?.isEmpty == false ? title! : "Google Chat")
             let body = (payload["body"] as? String) ?? ""
             let tag = (payload["tag"] as? String) ?? ""
+            let dataStr = (payload["data"] as? String) ?? ""
             let uniqueIdentifier = tag.isEmpty ? UUID().uuidString : "\(tag)-\(UUID().uuidString)"
             postLocalNotification(
                 title: resolvedTitle,
@@ -351,7 +385,8 @@ final class NotificationBridge: NSObject, ObservableObject, WKScriptMessageHandl
                 userInfo: [
                     "notifId": notifId,
                     "title": resolvedTitle,
-                    "tag": tag
+                    "tag": tag,
+                    "data": dataStr
                 ]
             )
         } else if name == Self.badgeHandlerName {
@@ -425,21 +460,22 @@ final class NotificationBridge: NSObject, ObservableObject, WKScriptMessageHandl
         let notifId = userInfo["notifId"] as? String ?? ""
         let title = userInfo["title"] as? String ?? ""
         let tag = userInfo["tag"] as? String ?? ""
+        let dataStr = userInfo["data"] as? String ?? ""
         
         Task { @MainActor in
             NSApp.activate(ignoringOtherApps: true)
             if let window = NSApp.windows.first(where: { $0.canBecomeMain }) {
                 window.makeKeyAndOrderFront(nil)
             }
-            self.triggerNotificationClickInWebView(notifId: notifId, title: title, tag: tag)
+            self.triggerNotificationClickInWebView(notifId: notifId, title: title, tag: tag, data: dataStr)
             completionHandler()
         }
     }
 
     /// 웹뷰에 저장된 `Notification` 클릭 핸들러를 호출하거나 대화 목록에서 해당 채팅방을 찾아 클릭함
-    private func triggerNotificationClickInWebView(notifId: String, title: String, tag: String) {
+    private func triggerNotificationClickInWebView(notifId: String, title: String, tag: String, data: String) {
         guard let webView else { return }
-        let args = [notifId, title, tag]
+        let args = [notifId, title, tag, data]
         guard let jsonData = try? JSONSerialization.data(withJSONObject: args),
               let jsonString = String(data: jsonData, encoding: .utf8) else {
             return
@@ -447,7 +483,7 @@ final class NotificationBridge: NSObject, ObservableObject, WKScriptMessageHandl
         let script = """
         (function(args) {
             if (typeof window.__triggerGoogleChatNotificationClick === 'function') {
-                window.__triggerGoogleChatNotificationClick(args[0], args[1], args[2]);
+                window.__triggerGoogleChatNotificationClick(args[0], args[1], args[2], args[3]);
             }
         })(\(jsonString));
         """
