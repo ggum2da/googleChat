@@ -129,6 +129,77 @@ final class NotificationBridge: NSObject, ObservableObject, WKScriptMessageHandl
                 return 'gc-' + Date.now() + '-' + __gcNotifSeq + '-' + Math.random().toString(36).slice(2, 7);
             }
 
+            function isCurrentActiveChatRoom(title, tag, dataStr) {
+                let targetDoc = document;
+                let targetHref = window.location.href || '';
+                try {
+                    if (window.top && window.top.document) {
+                        targetDoc = window.top.document;
+                        targetHref = window.top.location.href || targetHref;
+                    }
+                } catch (e) {}
+
+                const cleanTitle = String(title || '').trim();
+                const idSource = [String(tag || '').trim(), String(dataStr || '').trim()].filter(Boolean).join(' ');
+
+                // 1. URL 또는 현재 선택된 사이드바 항목의 고유 ID와 일치하는지 확인
+                const selectedNav = Array.from(targetDoc.querySelectorAll(
+                    '[role="navigation"] [aria-selected="true"], [role="navigation"] [aria-current="page"], div[jsname="j19Rqc"] [aria-selected="true"]'
+                ));
+                if (idSource) {
+                    const idTokens = idSource
+                        .split(/[\\/:|\\s,"'{}\\[\\]]+/)
+                        .filter(p => p.length >= 6 && !/^(https?|chat\\.google\\.com|google\\.com)$/i.test(p));
+                    if (idTokens.some(part => targetHref.includes(part))) {
+                        return true;
+                    }
+                    for (const el of selectedNav) {
+                        const groupId = el.getAttribute('data-group-id') || '';
+                        const jsdata = el.getAttribute('jsdata') || '';
+                        const href = el.getAttribute('href') || (el.querySelector('a') ? (el.querySelector('a').getAttribute('href') || '') : '');
+                        const combined = groupId + ' ' + jsdata + ' ' + href;
+                        if (idTokens.some(part => combined.includes(part))) {
+                            return true;
+                        }
+                    }
+                }
+
+                // 2. 알림 제목(발신자/방 이름)이 현재 열려 있는 방 헤더, 선택된 목록, 또는 문서 제목과 일치하는지 확인
+                if (cleanTitle && cleanTitle.toLowerCase() !== 'google chat') {
+                    const variants = Array.from(new Set(
+                        [cleanTitle].concat(cleanTitle.split(/\\s*[-:|,()]\\s*/))
+                            .map(v => v.trim().toLowerCase())
+                            .filter(v => v.length >= 2 && v !== 'google chat')
+                    ));
+
+                    for (const el of selectedNav) {
+                        const label = (el.getAttribute('aria-label') || '').toLowerCase();
+                        const text = (el.innerText || '').toLowerCase();
+                        if (variants.some(v => label.includes(v) || text.includes(v))) {
+                            return true;
+                        }
+                    }
+
+                    const headers = Array.from(targetDoc.querySelectorAll('[role="main"] h1, [role="main"] [role="heading"]'));
+                    for (const h of headers) {
+                        const text = (h.innerText || '').trim().toLowerCase();
+                        if (text && variants.some(v => text === v || text.includes(v))) {
+                            return true;
+                        }
+                    }
+
+                    const pageTitle = (targetDoc.title || '')
+                        .replace(/^\\(\\d+\\+?\\)\\s*/, '')
+                        .replace(/\\s*-\\s*Google Chat$/i, '')
+                        .trim()
+                        .toLowerCase();
+                    if (pageTitle && pageTitle !== 'google chat' && variants.some(v => pageTitle === v || pageTitle.includes(v))) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
             function postNativeNotification(title, options, notifId) {
                 const opts = options || {};
                 let dataStr = '';
@@ -138,13 +209,18 @@ final class NotificationBridge: NSObject, ObservableObject, WKScriptMessageHandl
                         if (dataStr.length > 2048) dataStr = dataStr.slice(0, 2048);
                     }
                 } catch (e) {}
+                let isViewingSameRoom = false;
+                try {
+                    isViewingSameRoom = isCurrentActiveChatRoom(title, opts.tag, dataStr);
+                } catch (e) {}
                 try {
                     window.webkit.messageHandlers.\(Self.notificationHandlerName).postMessage({
                         notifId: String(notifId || ''),
                         title: String(title || 'Google Chat'),
                         body: String(opts.body || ''),
                         tag: String(opts.tag || ''),
-                        data: dataStr
+                        data: dataStr,
+                        isViewingSameRoom: isViewingSameRoom
                     });
                 } catch (e) {}
             }
@@ -431,6 +507,10 @@ final class NotificationBridge: NSObject, ObservableObject, WKScriptMessageHandl
         if name == Self.notificationHandlerName {
             guard isNotificationsEnabled else { return }
             lastDirectNotificationAt = Date()
+            let isViewingSameRoom = (payload["isViewingSameRoom"] as? Bool) ?? false
+            if isViewingSameRoom && NSApp.isActive {
+                return
+            }
             pendingNotificationCount += 1
             refreshDockBadge()
 
