@@ -113,31 +113,46 @@ struct SettingsView: View {
             }
 
             Section {
-                HStack {
-                    Text("macOS 알림 상태")
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    Text(notificationBridge.lastStatusMessage)
-                        .font(.system(size: 12))
-                }
+                Toggle("푸시 알림 사용", isOn: $notificationBridge.isNotificationsEnabled)
 
-                HStack {
-                    Button("테스트 알림 보내기") {
-                        notificationBridge.sendTestNotification()
+                if notificationBridge.isNotificationsEnabled {
+                    Toggle("푸시 메시지 내용 표시", isOn: $notificationBridge.showMessagePreview)
+                    Text(notificationBridge.showMessagePreview
+                         ? "알림 배너에 실제 메시지 본문을 표시합니다."
+                         : "알림 배너에서 메시지 본문을 가리고 '새 메시지가 도착했습니다.'로 표시합니다.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+
+                    HStack {
+                        Text("macOS 알림 상태")
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Text(notificationBridge.lastStatusMessage)
+                            .font(.system(size: 12))
                     }
-                    Spacer()
-                    Button("상태 새로고침") {
-                        Task {
-                            await notificationBridge.refreshNotificationStatus()
+
+                    HStack {
+                        Button("테스트 알림 보내기") {
+                            notificationBridge.sendTestNotification()
+                        }
+                        Spacer()
+                        Button("상태 새로고침") {
+                            Task {
+                                await notificationBridge.refreshNotificationStatus()
+                            }
                         }
                     }
+                } else {
+                    Text("푸시 알림이 꺼져 있어 새 메시지 배너를 표시하지 않습니다.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
             } header: {
-                Text("알림 진단")
+                Text("알림")
             }
         }
         .formStyle(.grouped)
-        .frame(width: 460, height: 610)
+        .frame(width: 460, height: 670)
         .tint(themeManager.themeColor.color)
         .task {
             await notificationBridge.refreshNotificationStatus()
