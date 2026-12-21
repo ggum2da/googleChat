@@ -550,6 +550,31 @@ final class WebViewController: NSObject, ObservableObject {
             || host.hasSuffix(".gstatic.com")
             || host.hasSuffix(".googleusercontent.com")
     }
+
+    /// Google 안전 리다이렉트(`google.com/url?q=...`)에서 실제 목적지 URL을 추출함
+    private func unwrapGoogleRedirectURL(_ url: URL) -> URL {
+        guard let host = url.host?.lowercased(),
+              (host == "www.google.com" || host == "google.com"),
+              url.path == "/url",
+              let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems,
+              let rawTarget = items.first(where: { $0.name == "q" || $0.name == "url" })?.value,
+              let targetURL = URL(string: rawTarget),
+              let scheme = targetURL.scheme?.lowercased(),
+              scheme == "http" || scheme == "https" else {
+            return url
+        }
+        return targetURL
+    }
+
+    /// 외부 브라우저로 넘긴 보조 팝업 창이 빈 화면으로 남지 않도록 닫음
+    private func closePopupIfNeeded(for targetWebView: WKWebView) {
+        guard targetWebView !== self.webView,
+              let index = popupWindows.firstIndex(where: { $0.contentView === targetWebView }) else {
+            return
+        }
+        let window = popupWindows.remove(at: index)
+        window.close()
+    }
 }
 
 // MARK: - WKNavigationDelegate
@@ -570,21 +595,21 @@ extension WebViewController: WKNavigationDelegate {
             return
         }
 
+        let resolvedURL = unwrapGoogleRedirectURL(url)
+
         // Allow non-main-frame requests (iframes, embeds, etc.)
         if let targetFrame = navigationAction.targetFrame, !targetFrame.isMainFrame {
             decisionHandler(.allow)
             return
         }
 
-        // Open external links in the default macOS browser
-        if !isInternalURL(url) {
-            if navigationAction.navigationType == .linkActivated {
-                NSWorkspace.shared.open(url)
-                decisionHandler(.cancel)
-                return
-            }
-            if navigationAction.targetFrame == nil && !isGoogleEcosystemHost(url) {
-                NSWorkspace.shared.open(url)
+        // Open external links in the default macOS browser (including JS/redirect navigations)
+        if !isInternalURL(resolvedURL) {
+            if navigationAction.navigationType == .linkActivated
+                || !isGoogleEcosystemHost(resolvedURL)
+                || resolvedURL != url {
+                NSWorkspace.shared.open(resolvedURL)
+                closePopupIfNeeded(for: webView)
                 decisionHandler(.cancel)
                 return
             }
@@ -635,12 +660,13 @@ extension WebViewController: WKUIDelegate {
         windowFeatures: WKWindowFeatures
     ) -> WKWebView? {
         if let url = navigationAction.request.url {
-            if navigationAction.navigationType == .linkActivated && !isAuthURL(url) {
-                NSWorkspace.shared.open(url)
+            let resolvedURL = unwrapGoogleRedirectURL(url)
+            if navigationAction.navigationType == .linkActivated && !isAuthURL(resolvedURL) {
+                NSWorkspace.shared.open(resolvedURL)
                 return nil
             }
-            if !isInternalURL(url) && !isGoogleEcosystemHost(url) {
-                NSWorkspace.shared.open(url)
+            if !isInternalURL(resolvedURL) && (!isGoogleEcosystemHost(resolvedURL) || resolvedURL != url) {
+                NSWorkspace.shared.open(resolvedURL)
                 return nil
             }
         }
