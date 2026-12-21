@@ -68,7 +68,10 @@ enum AppAppearance: String, CaseIterable, Identifiable {
 final class ThemeManager: ObservableObject {
     /// 사용자가 선택한 테마 색상 rawValue
     @AppStorage("selectedThemeColor") var selectedThemeColorRaw: String = AppThemeColor.green.rawValue {
-        didSet { objectWillChange.send() }
+        didSet {
+            objectWillChange.send()
+            AnalyticsService.logThemeChange(type: "color", value: selectedThemeColorRaw)
+        }
     }
 
     /// 사용자가 선택한 화면 모드 rawValue
@@ -76,6 +79,7 @@ final class ThemeManager: ObservableObject {
         didSet {
             objectWillChange.send()
             applyAppearance()
+            AnalyticsService.logThemeChange(type: "appearance", value: selectedAppearanceRaw)
         }
     }
 

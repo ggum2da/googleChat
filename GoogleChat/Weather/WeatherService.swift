@@ -194,6 +194,7 @@ final class WeatherService: NSObject, ObservableObject {
     }
 
     private func handleEnabledChange() {
+        AnalyticsService.logWeatherToggle(enabled: isEnabled)
         if isEnabled {
             startIfNeeded()
         } else {
@@ -253,6 +254,7 @@ final class WeatherService: NSObject, ObservableObject {
             resolved = await queryIPApiCo()
         }
         if let result = resolved {
+            AnalyticsService.logWeatherLocationSource("ip_fallback")
             let coord = CLLocationCoordinate2D(latitude: result.latitude, longitude: result.longitude)
             lastCoordinate = coord
             if let city = result.city, !city.isEmpty {
@@ -372,6 +374,7 @@ extension WeatherService: CLLocationManagerDelegate {
         Task { @MainActor in
             self.locationTimeoutTask?.cancel()
             self.lastCoordinate = coord
+            AnalyticsService.logWeatherLocationSource("gps")
             self.updateLocationName(for: location)
             await self.fetchWeather(latitude: coord.latitude, longitude: coord.longitude)
         }

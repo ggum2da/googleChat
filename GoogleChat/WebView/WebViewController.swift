@@ -380,17 +380,34 @@ final class WebViewController: NSObject, ObservableObject {
         Task {
             let hasSession = await hasValidGoogleSession()
             if hasSession {
-                authState = .authenticated
-                loadHome()
+                updateAuthState(.authenticated)
+                loadHome(trackAnalytics: false)
             } else {
-                authState = .needsLogin
+                updateAuthState(.needsLogin)
                 loadLogin()
             }
         }
     }
 
+    /// 로그인 상태 전환 시 중복을 제외하고 Analytics 이벤트를 기록함
+    private func updateAuthState(_ newState: AuthState) {
+        guard authState != newState else { return }
+        authState = newState
+        switch newState {
+        case .authenticated:
+            AnalyticsService.logAuthState("authenticated")
+        case .needsLogin:
+            AnalyticsService.logAuthState("needs_login")
+        case .checking:
+            break
+        }
+    }
+
     /// Google Chat 홈(`chat.google.com`)으로 이동함
-    func loadHome() {
+    func loadHome(trackAnalytics: Bool = true) {
+        if trackAnalytics {
+            AnalyticsService.logNavigation("home")
+        }
         webView.load(URLRequest(url: Self.homeURL))
     }
 
@@ -405,7 +422,7 @@ final class WebViewController: NSObject, ObservableObject {
         store.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast) { [weak self] in
             Task { @MainActor in
                 NSApp.dockTile.badgeLabel = nil
-                self?.authState = .needsLogin
+                self?.updateAuthState(.needsLogin)
                 self?.loadLogin()
             }
         }
@@ -431,11 +448,13 @@ final class WebViewController: NSObject, ObservableObject {
     }
 
     func loadCalendar() {
+        AnalyticsService.logNavigation("calendar")
         webView.load(URLRequest(url: Self.calendarURL))
     }
 
     /// 회의실 예약 페이지(`devhub.chosun.com`)로 이동함
     func loadMeetingRoom() {
+        AnalyticsService.logNavigation("meeting_room")
         webView.load(URLRequest(url: Self.meetingRoomURL))
     }
 
@@ -471,6 +490,7 @@ final class WebViewController: NSObject, ObservableObject {
     }
 
     func openCurrentInBrowser() {
+        AnalyticsService.logNavigation("open_in_browser")
         let url = webView.url ?? Self.homeURL
         NSWorkspace.shared.open(url)
     }
@@ -597,9 +617,9 @@ extension WebViewController: WKNavigationDelegate {
         applyAppearance(currentAppearance)
         if let url = webView.url, let host = url.host?.lowercased() {
             if host == "chat.google.com" || host == "calendar.google.com" {
-                authState = .authenticated
+                updateAuthState(.authenticated)
             } else if isAuthURL(url) {
-                authState = .needsLogin
+                updateAuthState(.needsLogin)
             }
         }
     }

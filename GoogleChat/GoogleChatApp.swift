@@ -1,8 +1,18 @@
 import AppKit
+import FirebaseAnalytics
+import FirebaseCore
 import SwiftUI
 
-/// macOS 앱 생명주기(창 닫기 시 백그라운드 유지, Dock 클릭 시 창 복원)를 관리하는 델리게이트
+/// macOS 앱 생명주기(Firebase 초기화, 창 닫기 시 백그라운드 유지, Dock 클릭 시 창 복원)를 관리하는 델리게이트
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    /// 앱 시작 시 `GoogleService-Info.plist`를 기반으로 Firebase Analytics를 초기화함
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        if FirebaseApp.app() == nil,
+           Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist") != nil {
+            FirebaseApp.configure()
+        }
+    }
+
     /// 마지막 창이 닫혀도 앱을 종료하지 않고 Dock에 유지하여 알림/배지를 계속 수신함
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         return false

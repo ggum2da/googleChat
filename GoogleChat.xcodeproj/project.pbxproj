@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		705F478F30D8D7760087DB06 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 705F478E30D8D7760087DB06 /* GoogleService-Info.plist */; };
+		705F479230D8D7C30087DB06 /* FirebaseAnalytics in Frameworks */ = {isa = PBXBuildFile; productRef = 705F479130D8D7C30087DB06 /* FirebaseAnalytics */; };
 		A10000010000000000000001 /* GoogleChatApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000010000000000000001 /* GoogleChatApp.swift */; };
 		A10000020000000000000001 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000020000000000000001 /* ContentView.swift */; };
 		A10000030000000000000001 /* ChatWebView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000030000000000000001 /* ChatWebView.swift */; };
@@ -19,9 +21,11 @@
 		A100000A0000000000000001 /* WeatherNavBarBackground.swift in Sources */ = {isa = PBXBuildFile; fileRef = A200000C0000000000000001 /* WeatherNavBarBackground.swift */; };
 		A100000B0000000000000001 /* UpdaterService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A200000D0000000000000001 /* UpdaterService.swift */; };
 		A100000C0000000000000001 /* UpdateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A200000E0000000000000001 /* UpdateView.swift */; };
+		A100000D0000000000000001 /* AnalyticsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A200000F0000000000000001 /* AnalyticsService.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		705F478E30D8D7760087DB06 /* GoogleService-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "GoogleService-Info.plist"; sourceTree = "<group>"; };
 		A20000000000000000000001 /* GoogleChat.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = GoogleChat.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A20000010000000000000001 /* GoogleChatApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoogleChatApp.swift; sourceTree = "<group>"; };
 		A20000020000000000000001 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
@@ -37,6 +41,7 @@
 		A200000C0000000000000001 /* WeatherNavBarBackground.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherNavBarBackground.swift; sourceTree = "<group>"; };
 		A200000D0000000000000001 /* UpdaterService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdaterService.swift; sourceTree = "<group>"; };
 		A200000E0000000000000001 /* UpdateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateView.swift; sourceTree = "<group>"; };
+		A200000F0000000000000001 /* AnalyticsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyticsService.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -44,6 +49,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				705F479230D8D7C30087DB06 /* FirebaseAnalytics in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -64,12 +70,14 @@
 				A20000010000000000000001 /* GoogleChatApp.swift */,
 				A20000020000000000000001 /* ContentView.swift */,
 				A20000090000000000000001 /* ThemeManager.swift */,
+				A200000F0000000000000001 /* AnalyticsService.swift */,
 				A200000A0000000000000001 /* SettingsView.swift */,
 				A40000030000000000000001 /* WebView */,
 				A40000040000000000000001 /* Weather */,
 				A40000050000000000000001 /* Update */,
 				A20000060000000000000001 /* Assets.xcassets */,
 				A20000070000000000000001 /* Info.plist */,
+				705F478E30D8D7760087DB06 /* GoogleService-Info.plist */,
 				A20000080000000000000001 /* GoogleChat.entitlements */,
 			);
 			path = GoogleChat;
@@ -127,6 +135,9 @@
 			dependencies = (
 			);
 			name = GoogleChat;
+			packageProductDependencies = (
+				705F479130D8D7C30087DB06 /* FirebaseAnalytics */,
+			);
 			productName = GoogleChat;
 			productReference = A20000000000000000000001 /* GoogleChat.app */;
 			productType = "com.apple.product-type.application";
@@ -155,6 +166,9 @@
 				Base,
 			);
 			mainGroup = A40000000000000000000001;
+			packageReferences = (
+				705F479030D8D7C30087DB06 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
+			);
 			productRefGroup = A40000020000000000000001 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
@@ -170,6 +184,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A10000060000000000000001 /* Assets.xcassets in Resources */,
+				705F478F30D8D7760087DB06 /* GoogleService-Info.plist in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -191,6 +206,7 @@
 				A100000A0000000000000001 /* WeatherNavBarBackground.swift in Sources */,
 				A100000B0000000000000001 /* UpdaterService.swift in Sources */,
 				A100000C0000000000000001 /* UpdateView.swift in Sources */,
+				A100000D0000000000000001 /* AnalyticsService.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -243,7 +259,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 1.2.9.0;
+				CURRENT_PROJECT_VERSION = 1.2.10.0;
 				DEVELOPMENT_TEAM = 24885XQFRR;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -254,7 +270,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.2.9;
+				MARKETING_VERSION = 1.2.10;
 				PRODUCT_BUNDLE_IDENTIFIER = com.chosunbiz.GoogleChat;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -270,7 +286,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 1.2.9.0;
+				CURRENT_PROJECT_VERSION = 1.2.10.0;
 				DEVELOPMENT_TEAM = 24885XQFRR;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -281,7 +297,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.2.9;
+				MARKETING_VERSION = 1.2.10;
 				PRODUCT_BUNDLE_IDENTIFIER = com.chosunbiz.GoogleChat;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -311,6 +327,25 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		705F479030D8D7C30087DB06 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/firebase/firebase-ios-sdk.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 13.3.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		705F479130D8D7C30087DB06 /* FirebaseAnalytics */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 705F479030D8D7C30087DB06 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseAnalytics;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = A90000010000000000000001 /* Project object */;
 }

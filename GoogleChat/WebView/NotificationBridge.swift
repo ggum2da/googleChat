@@ -18,12 +18,14 @@ final class NotificationBridge: NSObject, ObservableObject, WKScriptMessageHandl
     @Published var isNotificationsEnabled: Bool {
         didSet {
             UserDefaults.standard.set(isNotificationsEnabled, forKey: Self.notificationsEnabledDefaultsKey)
+            AnalyticsService.logNotificationSetting("notifications_enabled", enabled: isNotificationsEnabled)
         }
     }
     /// 알림 배너에 실제 메시지 본문을 표시할지 여부 (`false`이면 내용 가리기)
     @Published var showMessagePreview: Bool {
         didSet {
             UserDefaults.standard.set(showMessagePreview, forKey: Self.showPreviewDefaultsKey)
+            AnalyticsService.logNotificationSetting("show_message_preview", enabled: showMessagePreview)
         }
     }
     /// 알림 클릭 시 자바스크립트 클릭 이벤트를 전달할 대상 웹뷰
@@ -354,7 +356,7 @@ final class NotificationBridge: NSObject, ObservableObject, WKScriptMessageHandl
                         const combined = groupId + ' ' + jsdata + ' ' + dataId + ' ' + href;
                         if (idTokens.some(part => combined.includes(part))) {
                             el.click();
-                            return true;
+                            return 'id_match';
                         }
                     }
                 }
@@ -363,10 +365,10 @@ final class NotificationBridge: NSObject, ObservableObject, WKScriptMessageHandl
                 const urlMatch = idSource.match(/https:\\/\\/chat\\.google\\.com\\/(?:u\\/\\d+\\/)?(?:room|dm|chat|app)\\/[^\\s"'}]+/i);
                 if (urlMatch && urlMatch[0]) {
                     window.location.href = urlMatch[0];
-                    return true;
+                    return 'url_match';
                 }
 
-                if (candidates.length === 0) return false;
+                if (candidates.length === 0) return 'failed';
 
                 // 3. 알림 title 매칭 (전체 일치 → 구분자 분리 토큰 일치 순)
                 if (cleanTitle && cleanTitle !== 'Google Chat') {
@@ -376,7 +378,7 @@ final class NotificationBridge: NSObject, ObservableObject, WKScriptMessageHandl
                         const text = (el.innerText || '').toLowerCase();
                         if (label.includes(lowerTitle) || text.split('\\n').some(line => line.trim().toLowerCase() === lowerTitle)) {
                             el.click();
-                            return true;
+                            return 'title_match';
                         }
                     }
                     const variants = Array.from(new Set(
@@ -391,12 +393,12 @@ final class NotificationBridge: NSObject, ObservableObject, WKScriptMessageHandl
                             const text = (el.innerText || '').toLowerCase();
                             if (label.includes(variant) || text.includes(variant)) {
                                 el.click();
-                                return true;
+                                return 'title_match';
                             }
                         }
                     }
                 }
-                return false;
+                return 'failed';
             }
 
             function handleNotifClickInCurrentFrame(notifId, title, tag, dataStr) {
@@ -407,10 +409,8 @@ final class NotificationBridge: NSObject, ObservableObject, WKScriptMessageHandl
                         handled = instance._emit('click');
                     } catch (e) {}
                 }
-                if (!handled) {
-                    tryNavigateToChatRoom(title, tag, dataStr);
-                }
-                return handled;
+                if (handled) return 'onclick';
+                return tryNavigateToChatRoom(title, tag, dataStr);
             }
 
             window.addEventListener('message', function(event) {
@@ -421,9 +421,11 @@ final class NotificationBridge: NSObject, ObservableObject, WKScriptMessageHandl
             });
 
             window.__triggerGoogleChatNotificationClick = function(notifId, title, tag, dataStr) {
-                handleNotifClickInCurrentFrame(notifId, title, tag, dataStr);
+                const result = handleNotifClickInCurrentFrame(notifId, title, tag, dataStr);
+                let frameCount = 0;
                 try {
                     const frames = document.querySelectorAll('iframe');
+                    frameCount = frames.length;
                     for (const frame of frames) {
                         if (frame.contentWindow) {
                             frame.contentWindow.postMessage({
@@ -436,6 +438,10 @@ final class NotificationBridge: NSObject, ObservableObject, WKScriptMessageHandl
                         }
                     }
                 } catch (e) {}
+                if (result === 'failed' && frameCount > 0) {
+                    return 'iframe_dispatched';
+                }
+                return result;
             };
 
             if (typeof Navigator !== 'undefined' && Navigator.prototype) {
@@ -658,10 +664,16 @@ final class NotificationBridge: NSObject, ObservableObject, WKScriptMessageHandl
         let script = """
         (function(args) {
             if (typeof window.__triggerGoogleChatNotificationClick === 'function') {
-                window.__triggerGoogleChatNotificationClick(args[0], args[1], args[2], args[3]);
+                return window.__triggerGoogleChatNotificationClick(args[0], args[1], args[2], args[3]);
             }
+            return 'failed';
         })(\(jsonString));
         """
-        webView.evaluateJavaScript(script, completionHandler: nil)
+        webView.evaluateJavaScript(script) { result, _ in
+            let method = (result as? String) ?? "failed"
+            Task { @MainActor in
+                AnalyticsService.logNotificationClick(method: method)
+            }
+        }
     }
 }

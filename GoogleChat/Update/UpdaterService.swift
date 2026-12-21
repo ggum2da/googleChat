@@ -88,6 +88,7 @@ final class UpdaterService: NSObject, ObservableObject {
         }
 
         activeRelease = release
+        AnalyticsService.logUpdateInstall(action: "started", version: release.version)
         phase = .downloading(progress: 0)
         downloadTask?.cancel()
         let task = downloadSession.downloadTask(with: downloadURL)
@@ -99,6 +100,7 @@ final class UpdaterService: NSObject, ObservableObject {
         downloadTask?.cancel()
         downloadTask = nil
         if let release = activeRelease {
+            AnalyticsService.logUpdateInstall(action: "cancelled", version: release.version)
             phase = .available(release)
         } else {
             phase = .idle
@@ -156,7 +158,10 @@ final class UpdaterService: NSObject, ObservableObject {
                     return
                 }
                 guard (200..<300).contains(http.statusCode) else {
-                    phase = .error("업데이트 서버 응답 오류 (HTTP \(http.statusCode))")
+                    let message = "업데이트 서버 응답 오류 (HTTP \(http.statusCode))"
+                    phase = .error(message)
+                    AnalyticsService.logUpdateCheck(result: "error", userInitiated: userInitiated)
+                    AnalyticsService.logUpdateError(stage: "check", message: message)
                     return
                 }
             }
@@ -166,6 +171,7 @@ final class UpdaterService: NSObject, ObservableObject {
 
             guard Self.isVersion(remoteVersion, newerThan: currentVersion) else {
                 phase = userInitiated ? .upToDate : .idle
+                AnalyticsService.logUpdateCheck(result: "up_to_date", userInitiated: userInitiated)
                 return
             }
 
@@ -186,8 +192,11 @@ final class UpdaterService: NSObject, ObservableObject {
 
             activeRelease = info
             phase = .available(info)
+            AnalyticsService.logUpdateCheck(result: "available", userInitiated: userInitiated)
             showUpdateWindow()
         } catch {
+            AnalyticsService.logUpdateCheck(result: "error", userInitiated: userInitiated)
+            AnalyticsService.logUpdateError(stage: "check", message: error.localizedDescription)
             if userInitiated {
                 phase = .error("업데이트 확인 실패: \(error.localizedDescription)")
             } else {
@@ -217,6 +226,7 @@ final class UpdaterService: NSObject, ObservableObject {
             try launchReplacerAndTerminate(stagedAppURL: stagedAppURL, targetAppURL: targetAppURL, workDir: workDir)
         } catch {
             try? FileManager.default.removeItem(at: workDir)
+            AnalyticsService.logUpdateError(stage: "install", message: error.localizedDescription)
             phase = .error("업데이트 설치 실패: \(error.localizedDescription)")
         }
     }
