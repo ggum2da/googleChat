@@ -8,6 +8,8 @@ struct ContentView: View {
     @ObservedObject var themeManager: ThemeManager
     /// 실시간 날씨 및 시간대 상태 서비스
     @ObservedObject var weatherService: WeatherService
+    /// 앱 진입 및 백그라운드 복귀 시 업데이트 상태를 관리하는 서비스
+    @ObservedObject var updaterService: UpdaterService
     @Environment(\.openSettings) private var openSettings
     @Environment(\.colorScheme) private var colorScheme
 
@@ -94,6 +96,15 @@ struct ContentView: View {
                     Image(systemName: "arrow.clockwise")
                 }
                 .help("새로고침 (⌘R)")
+
+                if updaterService.hasAvailableUpdate {
+                    Button {
+                        updaterService.showUpdateWindow()
+                    } label: {
+                        Image(systemName: "arrow.down.circle")
+                    }
+                    .help("새 버전 v\(updaterService.availableVersion ?? "") 업데이트 가능 (클릭하여 설치)")
+                }
             }
 
             ToolbarItemGroup(placement: .primaryAction) {
@@ -159,6 +170,16 @@ struct ContentView: View {
             weatherService.startIfNeeded()
             NotificationBridge.shared.configureNotifications()
             webViewController.loadInitialIfNeeded()
+            updaterService.checkForUpdatesSilently()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .googleChatWarmStart)) { _ in
+            updaterService.checkForUpdatesSilently()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
+            updaterService.handleDidEnterBackground()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            updaterService.handleDidBecomeForeground()
         }
         .onChange(of: themeManager.selectedAppearanceRaw) { _, _ in
             webViewController.applyAppearance(themeManager.appearance)

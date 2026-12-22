@@ -46,6 +46,13 @@ final class UpdaterService: NSObject, ObservableObject {
 
     /// 현재 업데이트 상태
     @Published private(set) var phase: UpdatePhase = .idle
+    /// 새 버전 업데이트 존재 여부 (좌상단 툴바 업데이트 아이콘 표시용)
+    @Published private(set) var hasAvailableUpdate: Bool = false
+
+    /// 감지된 최신 버전 문자열
+    var availableVersion: String? {
+        activeRelease?.version
+    }
 
     /// `Info.plist`에 기록된 현재 앱 마케팅 버전 (예: `"1.1.0"`)
     var currentVersion: String {
@@ -58,6 +65,32 @@ final class UpdaterService: NSObject, ObservableObject {
         URLSession(configuration: .default, delegate: self, delegateQueue: nil)
     }()
     private var activeRelease: AppReleaseInfo?
+    private var lastDidResignActiveAt: Date?
+
+    /// 백그라운드 전환 시점을 기록함
+    func handleDidEnterBackground() {
+        lastDidResignActiveAt = Date()
+    }
+
+    /// 백그라운드에서 포그라운드로 복귀 시, 백그라운드로 나간 지 1시간(3600초) 이상 경과한 경우에만 업데이트를 확인함
+    func handleDidBecomeForeground() {
+        guard let resignAt = lastDidResignActiveAt else { return }
+        lastDidResignActiveAt = nil
+        if Date().timeIntervalSince(resignAt) >= 3600 {
+            checkForUpdatesSilently()
+        }
+    }
+
+    /// Cold/Warm Start 또는 1시간 이상 백그라운드 후 복귀 시 창을 띄우지 않고 조용히 최신 버전을 확인함
+    func checkForUpdatesSilently() {
+        if case .downloading = phase { return }
+        if case .installing = phase { return }
+        if case .checking = phase { return }
+
+        Task {
+            await performCheck(userInitiated: false)
+        }
+    }
 
     /// GitHub Releases 최신 릴리즈를 확인하고 필요 시 업데이트 창을 띄움
     func checkForUpdates(userInitiated: Bool) {
@@ -170,6 +203,7 @@ final class UpdaterService: NSObject, ObservableObject {
             let remoteVersion = Self.normalizeVersion(dto.tag_name)
 
             guard Self.isVersion(remoteVersion, newerThan: currentVersion) else {
+                hasAvailableUpdate = false
                 phase = userInitiated ? .upToDate : .idle
                 AnalyticsService.logUpdateCheck(result: "up_to_date", userInitiated: userInitiated)
                 return
@@ -191,9 +225,12 @@ final class UpdaterService: NSObject, ObservableObject {
             )
 
             activeRelease = info
+            hasAvailableUpdate = true
             phase = .available(info)
             AnalyticsService.logUpdateCheck(result: "available", userInitiated: userInitiated)
-            showUpdateWindow()
+            if userInitiated {
+                showUpdateWindow()
+            }
         } catch {
             AnalyticsService.logUpdateCheck(result: "error", userInitiated: userInitiated)
             AnalyticsService.logUpdateError(stage: "check", message: error.localizedDescription)

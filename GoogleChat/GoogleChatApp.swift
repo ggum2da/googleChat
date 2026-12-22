@@ -3,6 +3,11 @@ import FirebaseAnalytics
 import FirebaseCore
 import SwiftUI
 
+extension Notification.Name {
+    /// 창이 닫힌 상태에서 Dock 클릭 등으로 다시 열릴 때(Warm Start) 전달되는 알림
+    static let googleChatWarmStart = Notification.Name("googleChatWarmStart")
+}
+
 /// macOS 앱 생명주기(Firebase 초기화, 창 닫기 시 백그라운드 유지, Dock 클릭 시 창 복원)를 관리하는 델리게이트
 final class AppDelegate: NSObject, NSApplicationDelegate {
     /// 앱 시작 시 `GoogleService-Info.plist`를 기반으로 Firebase Analytics를 초기화함
@@ -24,6 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             for window in sender.windows where window.canBecomeMain {
                 window.makeKeyAndOrderFront(nil)
             }
+            NotificationCenter.default.post(name: .googleChatWarmStart, object: nil)
         }
         return true
     }
@@ -47,7 +53,8 @@ struct GoogleChatApp: App {
             ContentView(
                 webViewController: webViewController,
                 themeManager: themeManager,
-                weatherService: weatherService
+                weatherService: weatherService,
+                updaterService: updaterService
             )
             .frame(minWidth: 760, minHeight: 560)
         }
