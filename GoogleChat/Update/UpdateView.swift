@@ -145,6 +145,11 @@ struct UpdateView: View {
                 .buttonStyle(.borderedProminent)
 
             case .upToDate:
+                if let latest = updater.latestRelease, latest.downloadURL != nil {
+                    Button("최신 버전 재설치 (v\(latest.version))") {
+                        updater.startDownloadAndInstall(for: latest)
+                    }
+                }
                 Spacer()
                 Button("확인") {
                     updater.closeUpdateWindow()

@@ -603,11 +603,19 @@ extension WebViewController: WKNavigationDelegate {
             return
         }
 
-        // Open external links in the default macOS browser (including JS/redirect navigations)
+        let isInAuthFlow = authState != .authenticated
+            || (webView.url.map { isAuthURL($0) } ?? false)
+            || isAuthURL(resolvedURL)
+
+        // Open external links in the default macOS browser (skip non-link redirects during login/SSO flow)
         if !isInternalURL(resolvedURL) {
-            if navigationAction.navigationType == .linkActivated
-                || !isGoogleEcosystemHost(resolvedURL)
-                || resolvedURL != url {
+            if navigationAction.navigationType == .linkActivated {
+                NSWorkspace.shared.open(resolvedURL)
+                closePopupIfNeeded(for: webView)
+                decisionHandler(.cancel)
+                return
+            }
+            if !isInAuthFlow && (!isGoogleEcosystemHost(resolvedURL) || resolvedURL != url) {
                 NSWorkspace.shared.open(resolvedURL)
                 closePopupIfNeeded(for: webView)
                 decisionHandler(.cancel)

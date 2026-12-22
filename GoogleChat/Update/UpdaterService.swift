@@ -48,6 +48,8 @@ final class UpdaterService: NSObject, ObservableObject {
     @Published private(set) var phase: UpdatePhase = .idle
     /// 새 버전 업데이트 존재 여부 (좌상단 툴바 업데이트 아이콘 표시용)
     @Published private(set) var hasAvailableUpdate: Bool = false
+    /// GitHub에서 조회한 최신 릴리즈 정보 (최신 버전 강제 재설치에도 사용)
+    @Published private(set) var latestRelease: AppReleaseInfo?
 
     /// 감지된 최신 버전 문자열
     var availableVersion: String? {
@@ -134,7 +136,7 @@ final class UpdaterService: NSObject, ObservableObject {
         downloadTask = nil
         if let release = activeRelease {
             AnalyticsService.logUpdateInstall(action: "cancelled", version: release.version)
-            phase = .available(release)
+            phase = hasAvailableUpdate ? .available(release) : .upToDate
         } else {
             phase = .idle
         }
@@ -202,13 +204,6 @@ final class UpdaterService: NSObject, ObservableObject {
             let dto = try JSONDecoder().decode(GitHubReleaseDTO.self, from: data)
             let remoteVersion = Self.normalizeVersion(dto.tag_name)
 
-            guard Self.isVersion(remoteVersion, newerThan: currentVersion) else {
-                hasAvailableUpdate = false
-                phase = userInitiated ? .upToDate : .idle
-                AnalyticsService.logUpdateCheck(result: "up_to_date", userInitiated: userInitiated)
-                return
-            }
-
             let preferredAsset =
                 dto.assets.first(where: { $0.name.lowercased().hasSuffix(".dmg") })
                 ?? dto.assets.first(where: { $0.name.lowercased().hasSuffix(".zip") })
@@ -223,6 +218,14 @@ final class UpdaterService: NSObject, ObservableObject {
                 downloadURL: preferredAsset.flatMap { URL(string: $0.browser_download_url) },
                 assetName: preferredAsset?.name
             )
+            latestRelease = info
+
+            guard Self.isVersion(remoteVersion, newerThan: currentVersion) else {
+                hasAvailableUpdate = false
+                phase = userInitiated ? .upToDate : .idle
+                AnalyticsService.logUpdateCheck(result: "up_to_date", userInitiated: userInitiated)
+                return
+            }
 
             activeRelease = info
             hasAvailableUpdate = true
