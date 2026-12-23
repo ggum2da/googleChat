@@ -101,11 +101,19 @@ private struct IPApiCoResponse: Decodable {
 /// `CoreLocation`으로 현재 위치를 조회하고 Open-Meteo API에서 실시간 날씨·기온을 가져오는 서비스
 @MainActor
 final class WeatherService: NSObject, ObservableObject {
-    /// 네비게이션 바 날씨 효과 활성화 여부 (설정에서 ON/OFF)
+    /// 위치·날씨 API 정보 조회 및 툴바 날씨 표시 활성화 여부
+    @AppStorage("weatherInfoEnabled") var isWeatherInfoEnabled: Bool = true {
+        didSet {
+            objectWillChange.send()
+            handleWeatherInfoEnabledChange()
+        }
+    }
+
+    /// 네비게이션 바 날씨 애니메이션 효과 활성화 여부 (애니메이션/배경 효과 전용 ON/OFF)
     @AppStorage("weatherEffectEnabled") var isEnabled: Bool = true {
         didSet {
             objectWillChange.send()
-            handleEnabledChange()
+            AnalyticsService.logWeatherToggle(enabled: isEnabled)
         }
     }
 
@@ -169,10 +177,10 @@ final class WeatherService: NSObject, ObservableObject {
         locationManager.desiredAccuracy = kCLLocationAccuracyKilometer
     }
 
-    /// 날씨 효과가 켜져 있을 때 위치 요청 및 30분 주기 갱신 타이머를 시작함
+    /// 날씨 정보 사용이 켜져 있을 때 위치 요청 및 30분 주기 갱신 타이머를 시작함
     func startIfNeeded() {
         livePeriod = DayPeriod.current()
-        guard isEnabled else { return }
+        guard isWeatherInfoEnabled else { return }
         requestLocationAndRefresh()
         scheduleRefreshTimer()
     }
@@ -180,7 +188,7 @@ final class WeatherService: NSObject, ObservableObject {
     /// 현재 위치와 날씨, 시간대를 즉시 새로고침함 (날씨 버튼 클릭 시 위치부터 재조회)
     func refreshNow(forceLocationUpdate: Bool = true) {
         livePeriod = DayPeriod.current()
-        guard isEnabled else { return }
+        guard isWeatherInfoEnabled else { return }
         if forceLocationUpdate {
             lastCoordinate = nil
             requestLocationAndRefresh()
@@ -193,9 +201,8 @@ final class WeatherService: NSObject, ObservableObject {
         }
     }
 
-    private func handleEnabledChange() {
-        AnalyticsService.logWeatherToggle(enabled: isEnabled)
-        if isEnabled {
+    private func handleWeatherInfoEnabledChange() {
+        if isWeatherInfoEnabled {
             startIfNeeded()
         } else {
             refreshTimer?.invalidate()
@@ -357,7 +364,7 @@ extension WeatherService: CLLocationManagerDelegate {
         let status = manager.authorizationStatus
         Task { @MainActor in
             self.authorizationStatus = status
-            guard self.isEnabled else { return }
+            guard self.isWeatherInfoEnabled else { return }
             if status == .authorized || status == .authorizedAlways {
                 manager.requestLocation()
                 self.scheduleIPFallbackAfterTimeout()
@@ -383,7 +390,7 @@ extension WeatherService: CLLocationManagerDelegate {
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
         Task { @MainActor in
             self.locationTimeoutTask?.cancel()
-            if self.lastCoordinate == nil && self.isEnabled {
+            if self.lastCoordinate == nil && self.isWeatherInfoEnabled {
                 await self.fetchLocationByIPAndUpdateWeather()
             }
         }

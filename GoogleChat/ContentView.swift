@@ -46,7 +46,7 @@ struct ContentView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
 
-            if weatherService.isEnabled {
+            if weatherService.isWeatherInfoEnabled && weatherService.isEnabled {
                 GeometryReader { geo in
                     WeatherNavBarBackground(
                         condition: weatherService.activeCondition,
@@ -69,7 +69,7 @@ struct ContentView: View {
                     .frame(height: 2)
             }
         }
-        .background(WindowTitlebarConfigurator(transparentTitlebar: weatherService.isEnabled))
+        .background(WindowTitlebarConfigurator(transparentTitlebar: weatherService.isWeatherInfoEnabled && weatherService.isEnabled))
         .tint(themeManager.themeColor.color)
         .navigationTitle(webViewController.pageTitle)
         .toolbar {
@@ -108,7 +108,7 @@ struct ContentView: View {
             }
 
             ToolbarItemGroup(placement: .primaryAction) {
-                if weatherService.isEnabled {
+                if weatherService.isWeatherInfoEnabled {
                     Button {
                         weatherService.refreshNow(forceLocationUpdate: true)
                     } label: {

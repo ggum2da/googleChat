@@ -53,7 +53,6 @@ final class WebViewController: NSObject, ObservableObject {
     private static let authHosts: Set<String> = [
         "accounts.google.com",
         "accounts.youtube.com",
-        "myaccount.google.com",
         "consent.google.com"
     ]
 
@@ -82,6 +81,7 @@ final class WebViewController: NSObject, ObservableObject {
             window.__googleChatScrollFixInstalled = true;
 
             let guardUntil = 0;
+            let skipBottomGuardUntil = 0;
             let savedListScrollTop = null;
             let listGuardUntil = 0;
             let wasInChatRoom = false;
@@ -151,7 +151,46 @@ final class WebViewController: NSObject, ObservableObject {
                 }
             }
 
+            function isShortcutJumpText(text) {
+                const lower = String(text || '').toLowerCase();
+                return lower.includes('별표') || lower.includes('starred')
+                    || lower.includes('멘션') || lower.includes('mentions')
+                    || lower.includes('검색') || lower.includes('search');
+            }
+
+            function isShortcutJumpURL(url) {
+                const lower = String(url || '').toLowerCase();
+                return lower.includes('/starred')
+                    || lower.includes('/mentions')
+                    || lower.includes('/search')
+                    || lower.includes('chat/starred')
+                    || lower.includes('chat/mentions')
+                    || lower.includes('chat/search');
+            }
+
+            function isCurrentlyInShortcutList() {
+                if (isShortcutJumpURL(window.location.href)) return true;
+                const selectedNav = document.querySelectorAll(
+                    '[role="navigation"] [aria-selected="true"], [role="navigation"] [aria-current="page"]'
+                );
+                for (const el of selectedNav) {
+                    const label = (el.getAttribute('aria-label') || '') + ' ' + (el.innerText || '');
+                    if (isShortcutJumpText(label)) return true;
+                }
+                const headings = document.querySelectorAll('[role="main"] h1, [role="main"] [role="heading"]');
+                for (const h of headings) {
+                    if (isShortcutJumpText(h.innerText || '')) return true;
+                }
+                return false;
+            }
+
+            function markSkipBottomGuard() {
+                skipBottomGuardUntil = Date.now() + 2500;
+                guardUntil = 0;
+            }
+
             function triggerBottomGuard() {
+                if (Date.now() <= skipBottomGuardUntil) return;
                 guardUntil = Date.now() + 1800;
                 for (const el of getTargetContainers()) {
                     atBottomMap.set(el, true);
@@ -172,10 +211,14 @@ final class WebViewController: NSObject, ObservableObject {
                 lastUserScrollAt = Date.now();
             }, { capture: true, passive: true });
 
-            // 채팅 목록(div[jsname="j19Rqc"])에서 방을 클릭할 때 현재 스크롤 위치 저장
+            // 채팅 목록(div[jsname="j19Rqc"])에서 방을 클릭할 때 현재 스크롤 위치 저장 및 별표/멘션/검색 점프 감지
             document.addEventListener('pointerdown', function(e) {
                 isPointerDragging = true;
                 lastUserScrollAt = Date.now();
+                const inMain = e.target && e.target.closest ? e.target.closest('[role="main"]') : null;
+                if (inMain && isCurrentlyInShortcutList()) {
+                    markSkipBottomGuard();
+                }
                 const listEl = e.target && e.target.closest ? e.target.closest('div[jsname="j19Rqc"]') : null;
                 if (listEl && listEl.clientHeight > 0) {
                     savedListScrollTop = listEl.scrollTop;
@@ -210,6 +253,7 @@ final class WebViewController: NSObject, ObservableObject {
                 if (e.key === 'Enter' && !e.shiftKey) {
                     const target = e.target;
                     if (target && (target.isContentEditable || (target.getAttribute && target.getAttribute('role') === 'textbox'))) {
+                        skipBottomGuardUntil = 0;
                         triggerBottomGuard();
                     }
                 }
@@ -220,6 +264,7 @@ final class WebViewController: NSObject, ObservableObject {
                 if (!target || (!target.isContentEditable && target.getAttribute?.('role') !== 'textbox')) return;
                 const text = (target.innerText || target.textContent || '').trim();
                 if (text.length === 0) {
+                    skipBottomGuardUntil = 0;
                     triggerBottomGuard();
                 }
             }, true);
@@ -227,7 +272,21 @@ final class WebViewController: NSObject, ObservableObject {
             document.addEventListener('click', function(e) {
                 const nav = e.target && e.target.closest ? e.target.closest('[role="navigation"]') : null;
                 if (nav) {
-                    triggerBottomGuard();
+                    const clickedItem = e.target.closest('[role="listitem"], [role="treeitem"], a, button, [role="button"]');
+                    const itemText = clickedItem
+                        ? ((clickedItem.getAttribute('aria-label') || '') + ' ' + (clickedItem.innerText || ''))
+                        : '';
+                    if (isShortcutJumpText(itemText)) {
+                        markSkipBottomGuard();
+                    } else {
+                        skipBottomGuardUntil = 0;
+                        triggerBottomGuard();
+                    }
+                    return;
+                }
+                const inMain = e.target && e.target.closest ? e.target.closest('[role="main"]') : null;
+                if (inMain && isCurrentlyInShortcutList()) {
+                    markSkipBottomGuard();
                     return;
                 }
                 const btn = e.target && e.target.closest
@@ -236,6 +295,7 @@ final class WebViewController: NSObject, ObservableObject {
                 if (!btn) return;
                 const label = (btn.getAttribute('aria-label') || btn.getAttribute('data-tooltip') || '').toLowerCase();
                 if (label.includes('보내기') || label.includes('send')) {
+                    skipBottomGuardUntil = 0;
                     triggerBottomGuard();
                 }
             }, true);
@@ -243,18 +303,35 @@ final class WebViewController: NSObject, ObservableObject {
             // SPA 라우팅 전환(채팅방 이동) 감지
             const origPushState = history.pushState;
             const origReplaceState = history.replaceState;
+            function handleRouteChange() {
+                if (isCurrentlyInShortcutList()) {
+                    markSkipBottomGuard();
+                } else {
+                    triggerBottomGuard();
+                }
+            }
             history.pushState = function() {
+                const wasShortcut = isCurrentlyInShortcutList();
                 const res = origPushState.apply(this, arguments);
-                triggerBottomGuard();
+                if (wasShortcut) {
+                    markSkipBottomGuard();
+                } else {
+                    handleRouteChange();
+                }
                 return res;
             };
             history.replaceState = function() {
+                const wasShortcut = isCurrentlyInShortcutList();
                 const res = origReplaceState.apply(this, arguments);
-                triggerBottomGuard();
+                if (wasShortcut) {
+                    markSkipBottomGuard();
+                } else {
+                    handleRouteChange();
+                }
                 return res;
             };
-            window.addEventListener('popstate', triggerBottomGuard);
-            window.addEventListener('hashchange', triggerBottomGuard);
+            window.addEventListener('popstate', handleRouteChange);
+            window.addEventListener('hashchange', handleRouteChange);
 
             // 새 채팅방(iyUusd) 진입, 타인 메시지 수신으로 인한 DOM 변경, 채팅 목록(j19Rqc) 복귀 감지
             const seenContainers = new WeakSet();
@@ -266,13 +343,17 @@ final class WebViewController: NSObject, ObservableObject {
                     for (const el of rooms) {
                         if (!seenContainers.has(el)) {
                             seenContainers.add(el);
-                            atBottomMap.set(el, true);
-                            triggerBottomGuard();
+                            if (Date.now() <= skipBottomGuardUntil) {
+                                atBottomMap.set(el, false);
+                            } else {
+                                atBottomMap.set(el, true);
+                                triggerBottomGuard();
+                            }
                             return;
                         }
                     }
                     // 타인이 새 메시지를 올려 채팅방 DOM이 변경된 경우, 직전에 맨 아래에 있었다면 스크롤 앵커링 방지
-                    if (Array.isArray(mutations) && mutations.length > 0) {
+                    if (Date.now() > skipBottomGuardUntil && Array.isArray(mutations) && mutations.length > 0) {
                         for (const el of rooms) {
                             if (atBottomMap.get(el) === false) continue;
                             const hasRoomMutation = mutations.some((m) =>
@@ -566,6 +647,39 @@ final class WebViewController: NSObject, ObservableObject {
         return targetURL
     }
 
+    /// Google Chat/Drive 첨부파일 및 이미지 다운로드 요청 URL인지 판별함
+    private func isAttachmentDownloadURL(_ url: URL) -> Bool {
+        let lowerPath = url.path.lowercased()
+        if lowerPath.contains("get_attachment_url") || lowerPath.hasSuffix("/download") {
+            return true
+        }
+        if let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems {
+            for item in items {
+                let name = item.name.lowercased()
+                let value = (item.value ?? "").lowercased()
+                if (name == "download" && (value.isEmpty || value == "1" || value == "true"))
+                    || (name == "export" && value == "download")
+                    || (name == "disposition" && value == "attachment")
+                    || name == "attid" {
+                    return true
+                }
+            }
+        }
+        return false
+    }
+
+    /// HTTP 응답 헤더의 `Content-Disposition`이 `attachment`인지 확인함
+    private func hasAttachmentContentDisposition(_ response: URLResponse) -> Bool {
+        guard let http = response as? HTTPURLResponse else { return false }
+        for (key, value) in http.allHeaderFields {
+            if String(describing: key).lowercased() == "content-disposition",
+               String(describing: value).lowercased().contains("attachment") {
+                return true
+            }
+        }
+        return false
+    }
+
     /// 외부 브라우저로 넘긴 보조 팝업 창이 빈 화면으로 남지 않도록 닫음
     private func closePopupIfNeeded(for targetWebView: WKWebView) {
         guard targetWebView !== self.webView,
@@ -631,7 +745,8 @@ extension WebViewController: WKNavigationDelegate {
         decidePolicyFor navigationResponse: WKNavigationResponse,
         decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void
     ) {
-        if !navigationResponse.canShowMIMEType {
+        if !navigationResponse.canShowMIMEType || hasAttachmentContentDisposition(navigationResponse.response) {
+            closePopupIfNeeded(for: webView)
             decisionHandler(.download)
             return
         }
@@ -639,15 +754,18 @@ extension WebViewController: WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
+        closePopupIfNeeded(for: webView)
         download.delegate = self
     }
 
     func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {
+        closePopupIfNeeded(for: webView)
         download.delegate = self
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         applyAppearance(currentAppearance)
+        guard webView === self.webView else { return }
         if let url = webView.url, let host = url.host?.lowercased() {
             if host == "chat.google.com" || host == "calendar.google.com" {
                 updateAuthState(.authenticated)
@@ -667,8 +785,21 @@ extension WebViewController: WKUIDelegate {
         for navigationAction: WKNavigationAction,
         windowFeatures: WKWindowFeatures
     ) -> WKWebView? {
+        if navigationAction.shouldPerformDownload {
+            webView.startDownload(using: navigationAction.request) { [weak self] download in
+                download.delegate = self
+            }
+            return nil
+        }
+
         if let url = navigationAction.request.url {
             let resolvedURL = unwrapGoogleRedirectURL(url)
+            if isAttachmentDownloadURL(resolvedURL) {
+                webView.startDownload(using: URLRequest(url: resolvedURL)) { [weak self] download in
+                    download.delegate = self
+                }
+                return nil
+            }
             if navigationAction.navigationType == .linkActivated && !isAuthURL(resolvedURL) {
                 NSWorkspace.shared.open(resolvedURL)
                 return nil
@@ -767,8 +898,9 @@ extension WebViewController: WKDownloadDelegate {
         suggestedFilename: String,
         completionHandler: @escaping (URL?) -> Void
     ) {
+        let resolvedName = Self.resolvedDownloadFilename(from: response, suggestedFilename: suggestedFilename)
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = suggestedFilename
+        panel.nameFieldStringValue = resolvedName
         panel.canCreateDirectories = true
         panel.begin { result in
             if result == .OK {
@@ -777,5 +909,79 @@ extension WebViewController: WKDownloadDelegate {
                 completionHandler(nil)
             }
         }
+    }
+
+    /// `Content-Disposition` 헤더와 `suggestedFilename`에서 한글/UTF-8 파일명이 깨지지 않도록 복원함
+    private static func resolvedDownloadFilename(from response: URLResponse, suggestedFilename: String) -> String {
+        if let http = response as? HTTPURLResponse {
+            for (key, value) in http.allHeaderFields {
+                guard String(describing: key).lowercased() == "content-disposition" else { continue }
+                let header = String(describing: value)
+
+                // 1. RFC 5987: filename*=UTF-8''...
+                if let starMatch = header.range(of: #"filename\*\s*=\s*(?:utf-8''|UTF-8'')([^;\r\n]+)"#, options: .regularExpression) {
+                    let matched = String(header[starMatch])
+                    if let sep = matched.range(of: "''") {
+                        let rawEncoded = String(matched[sep.upperBound...])
+                            .trimmingCharacters(in: CharacterSet(charactersIn: "\"' "))
+                        let decoded = decodeFilenameCandidate(rawEncoded)
+                        if !decoded.isEmpty {
+                            return sanitizeFilename(decoded)
+                        }
+                    }
+                }
+
+                // 2. 일반 filename="..." 또는 filename=...
+                if let nameMatch = header.range(of: #"filename\s*=\s*"([^"]+)"|filename\s*=\s*([^;\r\n]+)"#, options: .regularExpression) {
+                    let matched = String(header[nameMatch])
+                    if let eq = matched.firstIndex(of: "=") {
+                        let raw = String(matched[matched.index(after: eq)...])
+                            .trimmingCharacters(in: CharacterSet(charactersIn: "\"' "))
+                        let decoded = decodeFilenameCandidate(raw)
+                        if !decoded.isEmpty {
+                            return sanitizeFilename(decoded)
+                        }
+                    }
+                }
+            }
+        }
+
+        let fallback = decodeFilenameCandidate(suggestedFilename)
+        return sanitizeFilename(fallback.isEmpty ? "download" : fallback)
+    }
+
+    /// 퍼센트 인코딩, RFC 2047 Base64, ISO-8859-1로 잘못 디코딩된 UTF-8 바이트를 복원함
+    private static func decodeFilenameCandidate(_ raw: String) -> String {
+        var value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        // RFC 2047 Base64: =?UTF-8?B?...?=
+        if let rfcMatch = value.range(of: #"^=\?[uU][tT][fF]-8\?[bB]\?([^?]+)\?=$"#, options: .regularExpression) {
+            let full = String(value[rfcMatch])
+            let parts = full.split(separator: "?")
+            if parts.count >= 4,
+               let data = Data(base64Encoded: String(parts[3])),
+               let decoded = String(data: data, encoding: .utf8) {
+                value = decoded
+            }
+        }
+
+        if let unescaped = value.removingPercentEncoding {
+            value = unescaped
+        }
+
+        // ISO-8859-1로 해석된 UTF-8 모지바케(예: êµ¬ì±...) 복원
+        if value.unicodeScalars.allSatisfy({ $0.value <= 0xFF }),
+           let latin1Data = value.data(using: .isoLatin1),
+           let utf8String = String(data: latin1Data, encoding: .utf8),
+           utf8String != value {
+            value = utf8String
+        }
+
+        return value.precomposedStringWithCanonicalMapping
+    }
+
+    private static func sanitizeFilename(_ name: String) -> String {
+        name.replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: ":", with: "_")
     }
 }

@@ -65,20 +65,24 @@ struct SettingsView: View {
             }
 
             Section {
-                Picker("화면 모드", selection: $themeManager.selectedAppearanceRaw) {
+                Picker("", selection: $themeManager.selectedAppearanceRaw) {
                     ForEach(AppAppearance.allCases) { mode in
                         Text(mode.displayName).tag(mode.rawValue)
                     }
                 }
+                .frame(maxWidth: .infinity)
                 .pickerStyle(.segmented)
+                .labelsHidden()
             } header: {
                 Text("화면 모드")
             }
 
             Section {
-                Toggle("네비게이션 바 날씨 효과", isOn: $weatherService.isEnabled)
+                Toggle("날씨 정보 사용", isOn: $weatherService.isWeatherInfoEnabled)
 
-                if weatherService.isEnabled {
+                if weatherService.isWeatherInfoEnabled {
+                    Toggle("네비게이션 바 날씨 효과", isOn: $weatherService.isEnabled)
+
                     HStack {
                         Text("현재 위치 날씨")
                             .foregroundStyle(.secondary)
@@ -107,6 +111,10 @@ struct SettingsView: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
+                } else {
+                    Text("날씨 정보 사용이 꺼져 있어 위치 조회 및 날씨 효과를 표시하지 않습니다.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
             } header: {
                 Text("날씨 효과")
