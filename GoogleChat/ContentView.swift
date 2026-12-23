@@ -166,6 +166,7 @@ struct ContentView: View {
         }
         .onAppear {
             themeManager.applyAppearance()
+            themeManager.applyAppIcon()
             webViewController.applyAppearance(themeManager.appearance)
             weatherService.startIfNeeded()
             NotificationBridge.shared.configureNotifications()

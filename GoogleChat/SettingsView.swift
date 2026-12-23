@@ -11,8 +11,70 @@ struct SettingsView: View {
         GridItem(.adaptive(minimum: 120), spacing: 10)
     ]
 
+    private let iconColumns = Array(
+        repeating: GridItem(.flexible(), spacing: 10),
+        count: 4
+    )
+
     var body: some View {
         Form {
+            Section {
+                LazyVGrid(columns: iconColumns, spacing: 10) {
+                    ForEach(AppIconOption.allCases) { option in
+                        Button {
+                            themeManager.appIcon = option
+                        } label: {
+                            VStack(spacing: 6) {
+                                ZStack(alignment: .topTrailing) {
+                                    if let nsImage = themeManager.iconImage(for: option) {
+                                        Image(nsImage: nsImage)
+                                            .resizable()
+                                            .interpolation(.high)
+                                            .aspectRatio(contentMode: .fit)
+                                            .frame(width: 56, height: 56)
+                                    } else {
+                                        RoundedRectangle(cornerRadius: 12)
+                                            .fill(Color.secondary.opacity(0.2))
+                                            .frame(width: 56, height: 56)
+                                    }
+
+                                    if themeManager.appIcon == option {
+                                        Image(systemName: "checkmark.circle.fill")
+                                            .font(.system(size: 14))
+                                            .foregroundStyle(.white, themeManager.themeColor.color)
+                                            .offset(x: 4, y: -4)
+                                    }
+                                }
+
+                                Text(option.displayName)
+                                    .font(.system(size: 12, weight: themeManager.appIcon == option ? .semibold : .regular))
+                                    .lineLimit(1)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                            .padding(.horizontal, 6)
+                            .background(
+                                RoundedRectangle(cornerRadius: 10)
+                                    .fill(themeManager.appIcon == option
+                                          ? themeManager.themeColor.color.opacity(0.14)
+                                          : Color.secondary.opacity(0.08))
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 10)
+                                    .strokeBorder(
+                                        themeManager.appIcon == option ? themeManager.themeColor.color : Color.clear,
+                                        lineWidth: 1.5
+                                    )
+                            )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.vertical, 4)
+            } header: {
+                Text("앱 아이콘")
+            }
+
             Section {
                 LazyVGrid(columns: columns, alignment: .leading, spacing: 10) {
                     ForEach(AppThemeColor.allCases) { preset in
@@ -160,7 +222,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 460, height: 670)
+        .frame(width: 460, height: 730)
         .tint(themeManager.themeColor.color)
         .task {
             await notificationBridge.refreshNotificationStatus()
