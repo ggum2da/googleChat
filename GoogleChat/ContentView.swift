@@ -46,17 +46,24 @@ struct ContentView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
 
-            if weatherService.isWeatherInfoEnabled && weatherService.isEnabled {
-                GeometryReader { geo in
-                    WeatherNavBarBackground(
-                        condition: weatherService.activeCondition,
-                        period: weatherService.activePeriod
-                    )
-                    .frame(width: geo.size.width, height: max(geo.safeAreaInsets.top, 52))
-                    .ignoresSafeArea(.container, edges: .top)
+            GeometryReader { geo in
+                Group {
+                    if weatherService.isWeatherInfoEnabled && weatherService.isEnabled {
+                        WeatherNavBarBackground(
+                            condition: weatherService.activeCondition,
+                            period: weatherService.activePeriod
+                        )
+                    } else {
+                        // 날씨 효과 비활성화 시 기본 네비게이션 바 배경색
+                        (colorScheme == .dark
+                            ? Color(red: 0x38 / 255.0, green: 0x40 / 255.0, blue: 0x4A / 255.0)
+                            : Color(red: 0xE8 / 255.0, green: 0xED / 255.0, blue: 0xF5 / 255.0))
+                    }
                 }
-                .allowsHitTesting(false)
+                .frame(width: geo.size.width, height: max(geo.safeAreaInsets.top, 52))
+                .ignoresSafeArea(.container, edges: .top)
             }
+            .allowsHitTesting(false)
 
             if webViewController.isLoading {
                 ProgressView(value: webViewController.estimatedProgress, total: 1.0)
@@ -69,7 +76,7 @@ struct ContentView: View {
                     .frame(height: 2)
             }
         }
-        .background(WindowTitlebarConfigurator(transparentTitlebar: weatherService.isWeatherInfoEnabled && weatherService.isEnabled))
+        .background(WindowTitlebarConfigurator(transparentTitlebar: true))
         .tint(themeManager.themeColor.color)
         .navigationTitle(webViewController.pageTitle)
         .toolbar {

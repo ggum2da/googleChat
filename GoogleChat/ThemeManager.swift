@@ -4,36 +4,30 @@ import SwiftUI
 /// 네이티브 앱 UI에 적용할 테마 강조 색상 프리셋
 enum AppThemeColor: String, CaseIterable, Identifiable {
     case green
-    case blue
-    case teal
-    case purple
     case orange
     case pink
-    case system
+    case purple
+    case blue
 
     var id: String { rawValue }
 
     var displayName: String {
         switch self {
-        case .green: return "Google Chat 그린"
-        case .blue: return "코발트 블루"
-        case .teal: return "틸 그린"
-        case .purple: return "바이올렛"
+        case .green: return "기본"
         case .orange: return "선셋 오렌지"
         case .pink: return "로즈 핑크"
-        case .system: return "macOS 시스템 색상"
+        case .purple: return "바이올렛"
+        case .blue: return "코발트 블루"
         }
     }
 
     var color: Color {
         switch self {
         case .green: return Color(red: 0.0, green: 0.67, blue: 0.28)
-        case .blue: return Color(red: 0.10, green: 0.45, blue: 0.91)
-        case .teal: return Color(red: 0.0, green: 0.54, blue: 0.48)
-        case .purple: return Color(red: 0.56, green: 0.14, blue: 0.67)
         case .orange: return Color(red: 0.96, green: 0.32, blue: 0.12)
         case .pink: return Color(red: 0.85, green: 0.11, blue: 0.38)
-        case .system: return .accentColor
+        case .purple: return Color(red: 0.56, green: 0.14, blue: 0.67)
+        case .blue: return Color(red: 0.10, green: 0.45, blue: 0.91)
         }
     }
 }
@@ -167,14 +161,17 @@ final class ThemeManager: ObservableObject {
         return result
     }
 
-    /// 선택된 앱 아이콘을 Dock 및 앱 전역 아이콘에 즉시 반영함
+    /// 선택된 앱 아이콘을 Dock 및 앱 번들 커스텀 아이콘(`NSWorkspace.setIcon`)에 반영해 종료 후에도 유지함
     func applyAppIcon() {
+        let bundlePath = Bundle.main.bundlePath
         if appIcon == .default {
-            NSApp.applicationIconImage = nil
+            NSApp?.applicationIconImage = nil
+            NSWorkspace.shared.setIcon(nil, forFile: bundlePath, options: [])
         } else if let image = iconImage(for: appIcon) {
-            NSApp.applicationIconImage = image
+            NSApp?.applicationIconImage = image
+            NSWorkspace.shared.setIcon(image, forFile: bundlePath, options: [])
         }
-        NSApp.dockTile.display()
+        NSApp?.dockTile.display()
     }
 
     /// 선택된 화면 모드를 `NSApp.appearance`에 즉시 반영함
