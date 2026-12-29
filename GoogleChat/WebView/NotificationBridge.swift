@@ -644,10 +644,14 @@ final class NotificationBridge: NSObject, ObservableObject, WKScriptMessageHandl
         Task { @MainActor in
             self.pendingNotificationCount = 0
             self.refreshDockBadge()
-            NSApp.activate(ignoringOtherApps: true)
+            NSApp.unhide(nil)
             if let window = NSApp.windows.first(where: { $0.canBecomeMain }) {
+                if window.isMiniaturized {
+                    window.deminiaturize(nil)
+                }
                 window.makeKeyAndOrderFront(nil)
             }
+            NSApp.activate(ignoringOtherApps: true)
             self.triggerNotificationClickInWebView(notifId: notifId, title: title, tag: tag, data: dataStr)
             completionHandler()
         }

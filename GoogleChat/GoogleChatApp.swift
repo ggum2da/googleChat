@@ -10,11 +10,27 @@ extension Notification.Name {
 
 /// macOS 앱 생명주기(Firebase 초기화, 창 닫기 시 백그라운드 유지, Dock 클릭 시 창 복원)를 관리하는 델리게이트
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    /// 앱 시작 시 `GoogleService-Info.plist`를 기반으로 Firebase Analytics를 초기화함
+    /// 메인 채팅 창 참조 (`⌘W` 단축키를 숨김으로 전환할 때 다른 창과 구분하기 위해 사용)
+    static weak var mainChatWindow: NSWindow?
+    private var closeShortcutMonitor: Any?
+
+    /// 앱 시작 시 `GoogleService-Info.plist`를 기반으로 Firebase Analytics를 초기화하고 메인 창 `⌘W`를 숨김(`⌘H`)으로 연결함
     func applicationDidFinishLaunching(_ notification: Notification) {
         if FirebaseApp.app() == nil,
            Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist") != nil {
             FirebaseApp.configure()
+        }
+
+        closeShortcutMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+            if flags == .command,
+               event.charactersIgnoringModifiers?.lowercased() == "w",
+               let mainWindow = Self.mainChatWindow,
+               NSApp.keyWindow === mainWindow {
+                NSApp.hide(nil)
+                return nil
+            }
+            return event
         }
     }
 
@@ -23,14 +39,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
-    /// Dock 아이콘 클릭 시 닫혀 있던 메인 창을 다시 화면 앞으로 복원함
+    /// Dock 아이콘 클릭 시 숨겨지거나 닫혀 있던 메인 창을 다시 화면 앞으로 복원함
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        sender.unhide(nil)
         if !flag {
             for window in sender.windows where window.canBecomeMain {
+                if window.isMiniaturized {
+                    window.deminiaturize(nil)
+                }
                 window.makeKeyAndOrderFront(nil)
             }
             NotificationCenter.default.post(name: .googleChatWarmStart, object: nil)
         }
+        sender.activate(ignoringOtherApps: true)
         return true
     }
 }

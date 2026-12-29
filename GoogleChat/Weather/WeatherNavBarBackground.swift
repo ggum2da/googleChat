@@ -250,25 +250,40 @@ struct WeatherNavBarBackground: View {
 struct WindowTitlebarConfigurator: NSViewRepresentable {
     let transparentTitlebar: Bool
 
+    final class Coordinator: NSObject {
+        @objc func hideApp(_ sender: Any?) {
+            NSApp.hide(nil)
+        }
+    }
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator()
+    }
+
     func makeNSView(context: Context) -> NSView {
         let view = NSView()
         DispatchQueue.main.async {
-            configure(window: view.window)
+            configure(window: view.window, coordinator: context.coordinator)
         }
         return view
     }
 
     func updateNSView(_ nsView: NSView, context: Context) {
         DispatchQueue.main.async {
-            configure(window: nsView.window)
+            configure(window: nsView.window, coordinator: context.coordinator)
         }
     }
 
-    private func configure(window: NSWindow?) {
+    private func configure(window: NSWindow?, coordinator: Coordinator) {
         guard let window else { return }
+        AppDelegate.mainChatWindow = window
         window.titlebarAppearsTransparent = transparentTitlebar
         if transparentTitlebar {
             window.styleMask.insert(.fullSizeContentView)
+        }
+        if let closeButton = window.standardWindowButton(.closeButton) {
+            closeButton.target = coordinator
+            closeButton.action = #selector(Coordinator.hideApp(_:))
         }
     }
 }
