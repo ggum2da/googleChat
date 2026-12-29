@@ -140,6 +140,49 @@ struct SettingsView: View {
             }
 
             Section {
+                HStack {
+                    Text("글자 크기")
+                    Spacer()
+                    Text("\(Int(round(themeManager.chatFontScale * 100)))%")
+                        .font(.system(size: 12, weight: .semibold).monospacedDigit())
+                        .foregroundStyle(.secondary)
+                    Button("기본값") {
+                        themeManager.chatFontScale = 1.0
+                    }
+                    .controlSize(.small)
+                    .disabled(abs(themeManager.chatFontScale - 1.0) < 0.001)
+                }
+
+                HStack(spacing: 10) {
+                    Button {
+                        themeManager.chatFontScale = max(0.8, (themeManager.chatFontScale * 20 - 1).rounded() / 20)
+                    } label: {
+                        Image(systemName: "textformat.size.smaller")
+                    }
+                    .buttonStyle(.borderless)
+                    .disabled(themeManager.chatFontScale <= 0.801)
+                    .help("글자 작게")
+
+                    Slider(value: $themeManager.chatFontScale, in: 0.8...1.5, step: 0.05)
+
+                    Button {
+                        themeManager.chatFontScale = min(1.5, (themeManager.chatFontScale * 20 + 1).rounded() / 20)
+                    } label: {
+                        Image(systemName: "textformat.size.larger")
+                    }
+                    .buttonStyle(.borderless)
+                    .disabled(themeManager.chatFontScale >= 1.499)
+                    .help("글자 크게")
+                }
+
+                Text("채팅방 메시지 영역의 글자 크기를 조절합니다. 변경 즉시 적용되며 앱을 다시 실행해도 유지됩니다.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } header: {
+                Text("채팅 글자 크기")
+            }
+
+            Section {
                 Toggle("날씨 정보 사용", isOn: $weatherService.isWeatherInfoEnabled)
 
                 if weatherService.isWeatherInfoEnabled {
@@ -222,7 +265,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 460, height: 730)
+        .frame(width: 460, height: 780)
         .tint(themeManager.themeColor.color)
         .task {
             await notificationBridge.refreshNotificationStatus()

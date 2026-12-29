@@ -104,6 +104,13 @@ final class ThemeManager: ObservableObject {
         }
     }
 
+    /// 사용자가 선택한 채팅 영역 글자 크기 배율 (기본값 1.0, 범위 0.8 ~ 1.5)
+    @AppStorage("chatFontScale") var chatFontScale: Double = 1.0 {
+        didSet {
+            objectWillChange.send()
+        }
+    }
+
     init() {
         applyAppIcon()
     }

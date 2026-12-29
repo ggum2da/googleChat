@@ -395,6 +395,7 @@ final class WebViewController: NSObject, ObservableObject {
     private var observations: [NSKeyValueObservation] = []
     private var hasLoadedInitialURL = false
     private var currentAppearance: AppAppearance = .system
+    private var currentChatFontScale: Double = 1.0
 
     override init() {
         let contentController = WKUserContentController()
@@ -600,6 +601,31 @@ final class WebViewController: NSObject, ObservableObject {
         webView.evaluateJavaScript(script, completionHandler: nil)
     }
 
+    /// 채팅 메시지 영역(`div[jsname="iyUusd"]`)의 글자 크기 배율을 CSS로 적용함
+    func applyChatFontScale(_ scale: Double) {
+        let clampedScale = min(max(scale, 0.8), 1.5)
+        currentChatFontScale = clampedScale
+
+        let script = """
+        (function() {
+            var styleId = 'gc-chat-font-scale';
+            var style = document.getElementById(styleId);
+            var scale = \(clampedScale);
+            if (Math.abs(scale - 1.0) < 0.001) {
+                if (style) style.remove();
+                return;
+            }
+            if (!style) {
+                style = document.createElement('style');
+                style.id = styleId;
+                (document.head || document.documentElement).appendChild(style);
+            }
+            style.textContent = 'div[jsname="iyUusd"] { zoom: ' + scale + ' !important; }';
+        })();
+        """
+        webView.evaluateJavaScript(script, completionHandler: nil)
+    }
+
     private func isAuthURL(_ url: URL) -> Bool {
         guard let host = url.host?.lowercased() else { return false }
         return Self.authHosts.contains(host)
@@ -765,6 +791,7 @@ extension WebViewController: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         applyAppearance(currentAppearance)
+        applyChatFontScale(currentChatFontScale)
         guard webView === self.webView else { return }
         if let url = webView.url, let host = url.host?.lowercased() {
             if host == "chat.google.com" || host == "calendar.google.com" {

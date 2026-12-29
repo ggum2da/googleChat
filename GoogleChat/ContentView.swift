@@ -175,6 +175,7 @@ struct ContentView: View {
             themeManager.applyAppearance()
             themeManager.applyAppIcon()
             webViewController.applyAppearance(themeManager.appearance)
+            webViewController.applyChatFontScale(themeManager.chatFontScale)
             weatherService.startIfNeeded()
             NotificationBridge.shared.configureNotifications()
             webViewController.loadInitialIfNeeded()
@@ -191,6 +192,9 @@ struct ContentView: View {
         }
         .onChange(of: themeManager.selectedAppearanceRaw) { _, _ in
             webViewController.applyAppearance(themeManager.appearance)
+        }
+        .onChange(of: themeManager.chatFontScale) { _, newScale in
+            webViewController.applyChatFontScale(newScale)
         }
         .onChange(of: colorScheme) { _, _ in
             webViewController.applyAppearance(themeManager.appearance)
