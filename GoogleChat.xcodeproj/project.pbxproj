@@ -127,6 +127,15 @@
 			path = Weather;
 			sourceTree = "<group>";
 		};
+		A40000050000000000000001 /* Update */ = {
+			isa = PBXGroup;
+			children = (
+				A200000D0000000000000001 /* UpdaterService.swift */,
+				A200000E0000000000000001 /* UpdateView.swift */,
+			);
+			path = Update;
+			sourceTree = "<group>";
+		};
 		A40000060000000000000001 /* OrgChart */ = {
 			isa = PBXGroup;
 			children = (
@@ -148,15 +157,6 @@
 				A20000170000000000000001 /* content.js */,
 			);
 			path = Resources;
-			sourceTree = "<group>";
-		};
-		A40000050000000000000001 /* Update */ = {
-			isa = PBXGroup;
-			children = (
-				A200000D0000000000000001 /* UpdaterService.swift */,
-				A200000E0000000000000001 /* UpdateView.swift */,
-			);
-			path = Update;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -308,7 +308,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 1.2.17.0;
+				CURRENT_PROJECT_VERSION = 1.3.0.0;
 				DEVELOPMENT_TEAM = 24885XQFRR;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -319,7 +319,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.2.17;
+				MARKETING_VERSION = 1.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.chosunbiz.GoogleChat;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -336,7 +336,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 1.2.17.0;
+				CURRENT_PROJECT_VERSION = 1.3.0.0;
 				DEVELOPMENT_TEAM = 24885XQFRR;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -347,7 +347,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.2.17;
+				MARKETING_VERSION = 1.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.chosunbiz.GoogleChat;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
