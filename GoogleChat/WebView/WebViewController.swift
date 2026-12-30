@@ -628,8 +628,10 @@ final class WebViewController: NSObject, ObservableObject {
         contentController.addUserScript(NotificationBridge.shared.userScript)
         contentController.addUserScript(Self.scrollFixUserScript)
         contentController.addUserScript(Self.listCursorFixUserScript)
+        contentController.addUserScript(OrgChartBridge.shared.userScript)
         contentController.add(NotificationBridge.shared, name: NotificationBridge.notificationHandlerName)
         contentController.add(NotificationBridge.shared, name: NotificationBridge.badgeHandlerName)
+        contentController.add(OrgChartBridge.shared, name: OrgChartBridge.handlerName)
 
         let preferences = WKPreferences()
         preferences.javaScriptCanOpenWindowsAutomatically = true
@@ -650,6 +652,7 @@ final class WebViewController: NSObject, ObservableObject {
         super.init()
 
         NotificationBridge.shared.webView = webView
+        OrgChartBridge.shared.webView = webView
         webView.navigationDelegate = self
         webView.uiDelegate = self
         setupObservers()

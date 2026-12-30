@@ -6,6 +6,7 @@ struct SettingsView: View {
     @ObservedObject var themeManager: ThemeManager
     @ObservedObject var weatherService: WeatherService
     @ObservedObject private var notificationBridge = NotificationBridge.shared
+    @ObservedObject private var orgChartBridge = OrgChartBridge.shared
 
     private let columns = [
         GridItem(.adaptive(minimum: 120), spacing: 10)
@@ -262,6 +263,15 @@ struct SettingsView: View {
                 }
             } header: {
                 Text("알림")
+            }
+
+            if orgChartBridge.isAllowedUserDomain {
+                Section {
+                    Toggle("사이드바 조직도 표시", isOn: $orgChartBridge.isSidebarEnabled)
+                    Toggle("새 채팅 조직도 패널 표시", isOn: $orgChartBridge.isPanelEnabled)
+                } header: {
+                    Text("조직도")
+                }
             }
         }
         .formStyle(.grouped)

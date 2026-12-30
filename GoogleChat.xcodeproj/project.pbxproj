@@ -22,6 +22,14 @@
 		A100000B0000000000000001 /* UpdaterService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A200000D0000000000000001 /* UpdaterService.swift */; };
 		A100000C0000000000000001 /* UpdateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A200000E0000000000000001 /* UpdateView.swift */; };
 		A100000D0000000000000001 /* AnalyticsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A200000F0000000000000001 /* AnalyticsService.swift */; };
+		A100000E0000000000000001 /* OrgChartBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000100000000000000001 /* OrgChartBridge.swift */; };
+		A100000F0000000000000001 /* csv.js in Resources */ = {isa = PBXBuildFile; fileRef = A20000110000000000000001 /* csv.js */; };
+		A10000100000000000000001 /* search.js in Resources */ = {isa = PBXBuildFile; fileRef = A20000120000000000000001 /* search.js */; };
+		A10000110000000000000001 /* cardView.js in Resources */ = {isa = PBXBuildFile; fileRef = A20000130000000000000001 /* cardView.js */; };
+		A10000120000000000000001 /* chatDom.js in Resources */ = {isa = PBXBuildFile; fileRef = A20000140000000000000001 /* chatDom.js */; };
+		A10000130000000000000001 /* panel.js in Resources */ = {isa = PBXBuildFile; fileRef = A20000150000000000000001 /* panel.js */; };
+		A10000140000000000000001 /* sidebar.js in Resources */ = {isa = PBXBuildFile; fileRef = A20000160000000000000001 /* sidebar.js */; };
+		A10000150000000000000001 /* content.js in Resources */ = {isa = PBXBuildFile; fileRef = A20000170000000000000001 /* content.js */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -42,6 +50,14 @@
 		A200000D0000000000000001 /* UpdaterService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdaterService.swift; sourceTree = "<group>"; };
 		A200000E0000000000000001 /* UpdateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateView.swift; sourceTree = "<group>"; };
 		A200000F0000000000000001 /* AnalyticsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyticsService.swift; sourceTree = "<group>"; };
+		A20000100000000000000001 /* OrgChartBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrgChartBridge.swift; sourceTree = "<group>"; };
+		A20000110000000000000001 /* csv.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = csv.js; sourceTree = "<group>"; };
+		A20000120000000000000001 /* search.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = search.js; sourceTree = "<group>"; };
+		A20000130000000000000001 /* cardView.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = cardView.js; sourceTree = "<group>"; };
+		A20000140000000000000001 /* chatDom.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = chatDom.js; sourceTree = "<group>"; };
+		A20000150000000000000001 /* panel.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = panel.js; sourceTree = "<group>"; };
+		A20000160000000000000001 /* sidebar.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = sidebar.js; sourceTree = "<group>"; };
+		A20000170000000000000001 /* content.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = content.js; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -75,6 +91,7 @@
 				A40000030000000000000001 /* WebView */,
 				A40000040000000000000001 /* Weather */,
 				A40000050000000000000001 /* Update */,
+				A40000060000000000000001 /* OrgChart */,
 				A20000060000000000000001 /* Assets.xcassets */,
 				A20000070000000000000001 /* Info.plist */,
 				705F478E30D8D7760087DB06 /* GoogleService-Info.plist */,
@@ -108,6 +125,29 @@
 				A200000C0000000000000001 /* WeatherNavBarBackground.swift */,
 			);
 			path = Weather;
+			sourceTree = "<group>";
+		};
+		A40000060000000000000001 /* OrgChart */ = {
+			isa = PBXGroup;
+			children = (
+				A20000100000000000000001 /* OrgChartBridge.swift */,
+				A40000070000000000000001 /* Resources */,
+			);
+			path = OrgChart;
+			sourceTree = "<group>";
+		};
+		A40000070000000000000001 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				A20000110000000000000001 /* csv.js */,
+				A20000120000000000000001 /* search.js */,
+				A20000130000000000000001 /* cardView.js */,
+				A20000140000000000000001 /* chatDom.js */,
+				A20000150000000000000001 /* panel.js */,
+				A20000160000000000000001 /* sidebar.js */,
+				A20000170000000000000001 /* content.js */,
+			);
+			path = Resources;
 			sourceTree = "<group>";
 		};
 		A40000050000000000000001 /* Update */ = {
@@ -185,6 +225,13 @@
 			files = (
 				A10000060000000000000001 /* Assets.xcassets in Resources */,
 				705F478F30D8D7760087DB06 /* GoogleService-Info.plist in Resources */,
+				A100000F0000000000000001 /* csv.js in Resources */,
+				A10000100000000000000001 /* search.js in Resources */,
+				A10000110000000000000001 /* cardView.js in Resources */,
+				A10000120000000000000001 /* chatDom.js in Resources */,
+				A10000130000000000000001 /* panel.js in Resources */,
+				A10000140000000000000001 /* sidebar.js in Resources */,
+				A10000150000000000000001 /* content.js in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -207,6 +254,7 @@
 				A100000B0000000000000001 /* UpdaterService.swift in Sources */,
 				A100000C0000000000000001 /* UpdateView.swift in Sources */,
 				A100000D0000000000000001 /* AnalyticsService.swift in Sources */,
+				A100000E0000000000000001 /* OrgChartBridge.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
