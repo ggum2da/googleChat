@@ -14,13 +14,13 @@ enum AuthState: Equatable {
 @MainActor
 final class WebViewController: NSObject, ObservableObject {
     /// Google Chat 기본 진입 URL
-    static let homeURL = URL(string: "https://chat.google.com/")!
+    static let homeURL = URLManager.Web.home
     /// 미로그인 시 먼저 표시할 Google 로그인 URL (로그인 후 Google Chat으로 자동 리다이렉트)
-    static let loginURL = URL(string: "https://accounts.google.com/ServiceLogin?continue=https://chat.google.com/")!
+    static let loginURL = URLManager.Web.login
     /// 툴바 캘린더 버튼에서 사용하는 Google 캘린더 URL
-    static let calendarURL = URL(string: "https://calendar.google.com/")!
+    static let calendarURL = URLManager.Web.calendar
     /// 툴바 회의실 예약 버튼에서 사용하는 예약 페이지 URL
-    static let meetingRoomURL = URL(string: "https://devhub.chosun.com/")!
+    static let meetingRoomURL = URLManager.Web.meetingRoom
 
     /// Google 로그인 세션 유무를 판별하기 위한 주요 인증 쿠키 목록
     private static let sessionCookieNames: Set<String> = [
@@ -31,30 +31,8 @@ final class WebViewController: NSObject, ObservableObject {
     private static let safariUserAgent =
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
 
-    /// 외부 브라우저로 보내지 않고 앱 내부에서 열어야 하는 Google 서비스 호스트 목록
-    private static let internalHosts: Set<String> = [
-        "chat.google.com",
-        "accounts.google.com",
-        "accounts.youtube.com",
-        "myaccount.google.com",
-        "consent.google.com",
-        "ogs.google.com",
-        "gsuite.google.com",
-        "workspace.google.com",
-        "calendar.google.com",
-        "tasks.google.com",
-        "keep.google.com",
-        "contacts.google.com",
-        "clients6.google.com",
-        "apis.google.com",
-        "devhub.chosun.com"
-    ]
-
-    private static let authHosts: Set<String> = [
-        "accounts.google.com",
-        "accounts.youtube.com",
-        "consent.google.com"
-    ]
+    private static var internalHosts: Set<String> { URLManager.Web.internalHosts }
+    private static var authHosts: Set<String> { URLManager.Web.authHosts }
 
     /// 현재 페이지 로딩 여부
     @Published var isLoading: Bool = false
@@ -75,545 +53,12 @@ final class WebViewController: NSObject, ObservableObject {
     let webView: WKWebView
     /// 메시지 전송·수신 및 채팅방 진입 시 채팅 스크롤 컨테이너(`div[jsname="iyUusd"]`)의 스크롤 앵커링을 방지하고 맨 아래로 유지하는 스크립트
     private static var scrollFixUserScript: WKUserScript {
-        let source = """
-        (function() {
-            if (window.__googleChatScrollFixInstalled) return;
-            window.__googleChatScrollFixInstalled = true;
-
-            let guardUntil = 0;
-            let skipBottomGuardUntil = 0;
-            let savedListScrollTop = null;
-            let listGuardUntil = 0;
-            let wasInChatRoom = false;
-            let lastUserScrollAt = 0;
-            let isPointerDragging = false;
-            const atBottomMap = new WeakMap();
-
-            function getListContainer() {
-                const list = document.querySelectorAll('div[jsname="j19Rqc"]');
-                for (const el of list) {
-                    if (el.clientHeight > 0) return el;
-                }
-                return null;
-            }
-
-            function restoreListScroll() {
-                if (savedListScrollTop === null) return;
-                const el = getListContainer();
-                if (!el) return;
-                const target = Math.min(savedListScrollTop, Math.max(0, el.scrollHeight - el.clientHeight));
-                if (Math.abs(el.scrollTop - target) > 4) {
-                    el.scrollTop = target;
-                }
-            }
-
-            function triggerListRestore() {
-                if (savedListScrollTop === null) return;
-                listGuardUntil = Date.now() + 1200;
-                [0, 30, 80, 180, 350, 600, 900].forEach((delay) => {
-                    setTimeout(() => {
-                        if (Date.now() <= listGuardUntil) {
-                            restoreListScroll();
-                        }
-                    }, delay);
-                });
-            }
-
-            function getTargetContainers() {
-                return Array.from(document.querySelectorAll('div[jsname="iyUusd"]'))
-                    .filter(el => el.scrollHeight > el.clientHeight + 20);
-            }
-
-            function isNearBottom(el) {
-                const style = window.getComputedStyle(el);
-                if (style.flexDirection === 'column-reverse') {
-                    return Math.abs(el.scrollTop) <= 80;
-                }
-                const maxTop = el.scrollHeight - el.clientHeight;
-                return maxTop <= 0 || (maxTop - el.scrollTop) <= 80;
-            }
-
-            function snapToBottom(el) {
-                const style = window.getComputedStyle(el);
-                if (style.flexDirection === 'column-reverse') {
-                    if (el.scrollTop !== 0) el.scrollTop = 0;
-                } else {
-                    const maxTop = el.scrollHeight - el.clientHeight;
-                    if (maxTop > 0 && el.scrollTop < maxTop - 8) {
-                        el.scrollTop = el.scrollHeight;
-                    }
-                }
-            }
-
-            function snapAllToBottom() {
-                for (const el of getTargetContainers()) {
-                    snapToBottom(el);
-                }
-            }
-
-            function isShortcutJumpText(text) {
-                const lower = String(text || '').toLowerCase();
-                return lower.includes('별표') || lower.includes('starred')
-                    || lower.includes('멘션') || lower.includes('mentions')
-                    || lower.includes('검색') || lower.includes('search');
-            }
-
-            function isShortcutJumpURL(url) {
-                const lower = String(url || '').toLowerCase();
-                return lower.includes('/starred')
-                    || lower.includes('/mentions')
-                    || lower.includes('/search')
-                    || lower.includes('chat/starred')
-                    || lower.includes('chat/mentions')
-                    || lower.includes('chat/search');
-            }
-
-            function isCurrentlyInShortcutList() {
-                if (isShortcutJumpURL(window.location.href)) return true;
-                const selectedNav = document.querySelectorAll(
-                    '[role="navigation"] [aria-selected="true"], [role="navigation"] [aria-current="page"]'
-                );
-                for (const el of selectedNav) {
-                    const label = (el.getAttribute('aria-label') || '') + ' ' + (el.innerText || '');
-                    if (isShortcutJumpText(label)) return true;
-                }
-                const headings = document.querySelectorAll('[role="main"] h1, [role="main"] [role="heading"]');
-                for (const h of headings) {
-                    if (isShortcutJumpText(h.innerText || '')) return true;
-                }
-                return false;
-            }
-
-            function markSkipBottomGuard() {
-                skipBottomGuardUntil = Date.now() + 2500;
-                guardUntil = 0;
-            }
-
-            function triggerBottomGuard() {
-                if (Date.now() <= skipBottomGuardUntil) return;
-                guardUntil = Date.now() + 1800;
-                for (const el of getTargetContainers()) {
-                    atBottomMap.set(el, true);
-                }
-                [0, 20, 60, 120, 220, 380, 600, 900, 1300, 1700].forEach((delay) => {
-                    setTimeout(() => {
-                        if (Date.now() <= guardUntil) {
-                            snapAllToBottom();
-                        }
-                    }, delay);
-                });
-            }
-
-            // 사용자가 직접 휠로 스크롤할 때는 가드를 즉시 해제하고 사용자 스크롤 시각 기록
-            document.addEventListener('wheel', function() {
-                guardUntil = 0;
-                listGuardUntil = 0;
-                lastUserScrollAt = Date.now();
-            }, { capture: true, passive: true });
-
-            // 채팅 목록(div[jsname="j19Rqc"])에서 방을 클릭할 때 현재 스크롤 위치 저장 및 별표/멘션/검색 점프 감지
-            document.addEventListener('pointerdown', function(e) {
-                isPointerDragging = true;
-                lastUserScrollAt = Date.now();
-                const inMain = e.target && e.target.closest ? e.target.closest('[role="main"]') : null;
-                if (inMain && isCurrentlyInShortcutList()) {
-                    markSkipBottomGuard();
-                }
-                const listEl = e.target && e.target.closest ? e.target.closest('div[jsname="j19Rqc"]') : null;
-                if (listEl && listEl.clientHeight > 0) {
-                    savedListScrollTop = listEl.scrollTop;
-                }
-            }, true);
-
-            document.addEventListener('pointerup', function() {
-                isPointerDragging = false;
-            }, true);
-
-            document.addEventListener('scroll', function(e) {
-                const el = e.target;
-                if (!el || el === document || el === window) return;
-                if (el.getAttribute && el.getAttribute('jsname') === 'iyUusd') {
-                    if (Date.now() <= guardUntil) {
-                        snapToBottom(el);
-                        atBottomMap.set(el, true);
-                    } else if (isNearBottom(el)) {
-                        atBottomMap.set(el, true);
-                    } else if (isPointerDragging || (Date.now() - lastUserScrollAt) <= 500) {
-                        atBottomMap.set(el, false);
-                    }
-                } else if (Date.now() <= listGuardUntil && el.getAttribute && el.getAttribute('jsname') === 'j19Rqc') {
-                    restoreListScroll();
-                }
-            }, true);
-
-            document.addEventListener('keydown', function(e) {
-                if (e.key === 'PageUp' || e.key === 'Home' || e.key === 'ArrowUp') {
-                    lastUserScrollAt = Date.now();
-                }
-                if (e.key === 'Enter' && !e.shiftKey) {
-                    const target = e.target;
-                    if (target && (target.isContentEditable || (target.getAttribute && target.getAttribute('role') === 'textbox'))) {
-                        skipBottomGuardUntil = 0;
-                        triggerBottomGuard();
-                    }
-                }
-            }, true);
-
-            document.addEventListener('input', function(e) {
-                const target = e.target;
-                if (!target || (!target.isContentEditable && target.getAttribute?.('role') !== 'textbox')) return;
-                const text = (target.innerText || target.textContent || '').trim();
-                if (text.length === 0) {
-                    skipBottomGuardUntil = 0;
-                    triggerBottomGuard();
-                }
-            }, true);
-
-            document.addEventListener('click', function(e) {
-                const nav = e.target && e.target.closest ? e.target.closest('[role="navigation"]') : null;
-                if (nav) {
-                    const clickedItem = e.target.closest('[role="listitem"], [role="treeitem"], a, button, [role="button"]');
-                    const itemText = clickedItem
-                        ? ((clickedItem.getAttribute('aria-label') || '') + ' ' + (clickedItem.innerText || ''))
-                        : '';
-                    if (isShortcutJumpText(itemText)) {
-                        markSkipBottomGuard();
-                    } else {
-                        skipBottomGuardUntil = 0;
-                        triggerBottomGuard();
-                    }
-                    return;
-                }
-                const inMain = e.target && e.target.closest ? e.target.closest('[role="main"]') : null;
-                if (inMain && isCurrentlyInShortcutList()) {
-                    markSkipBottomGuard();
-                    return;
-                }
-                const btn = e.target && e.target.closest
-                    ? e.target.closest('button, [role="button"]')
-                    : null;
-                if (!btn) return;
-                const label = (btn.getAttribute('aria-label') || btn.getAttribute('data-tooltip') || '').toLowerCase();
-                if (label.includes('보내기') || label.includes('send')) {
-                    skipBottomGuardUntil = 0;
-                    triggerBottomGuard();
-                }
-            }, true);
-
-            // SPA 라우팅 전환(채팅방 이동) 감지
-            const origPushState = history.pushState;
-            const origReplaceState = history.replaceState;
-            function handleRouteChange() {
-                if (isCurrentlyInShortcutList()) {
-                    markSkipBottomGuard();
-                } else {
-                    triggerBottomGuard();
-                }
-            }
-            history.pushState = function() {
-                const wasShortcut = isCurrentlyInShortcutList();
-                const res = origPushState.apply(this, arguments);
-                if (wasShortcut) {
-                    markSkipBottomGuard();
-                } else {
-                    handleRouteChange();
-                }
-                return res;
-            };
-            history.replaceState = function() {
-                const wasShortcut = isCurrentlyInShortcutList();
-                const res = origReplaceState.apply(this, arguments);
-                if (wasShortcut) {
-                    markSkipBottomGuard();
-                } else {
-                    handleRouteChange();
-                }
-                return res;
-            };
-            window.addEventListener('popstate', handleRouteChange);
-            window.addEventListener('hashchange', handleRouteChange);
-
-            // 새 채팅방(iyUusd) 진입, 타인 메시지 수신으로 인한 DOM 변경, 채팅 목록(j19Rqc) 복귀 감지
-            const seenContainers = new WeakSet();
-            function checkNewContainers(mutations) {
-                const rooms = Array.from(document.querySelectorAll('div[jsname="iyUusd"]'))
-                    .filter(el => el.clientHeight > 0);
-                if (rooms.length > 0) {
-                    wasInChatRoom = true;
-                    for (const el of rooms) {
-                        if (!seenContainers.has(el)) {
-                            seenContainers.add(el);
-                            if (Date.now() <= skipBottomGuardUntil) {
-                                atBottomMap.set(el, false);
-                            } else {
-                                atBottomMap.set(el, true);
-                                triggerBottomGuard();
-                            }
-                            return;
-                        }
-                    }
-                    // 타인이 새 메시지를 올려 채팅방 DOM이 변경된 경우, 직전에 맨 아래에 있었다면 스크롤 앵커링 방지
-                    if (Date.now() > skipBottomGuardUntil && Array.isArray(mutations) && mutations.length > 0) {
-                        for (const el of rooms) {
-                            if (atBottomMap.get(el) === false) continue;
-                            const hasRoomMutation = mutations.some((m) =>
-                                m.target && (m.target === el || el.contains(m.target))
-                            );
-                            if (hasRoomMutation) {
-                                triggerBottomGuard();
-                                break;
-                            }
-                        }
-                    }
-                    return;
-                }
-
-                const listEl = getListContainer();
-                if (listEl && wasInChatRoom) {
-                    wasInChatRoom = false;
-                    triggerListRestore();
-                }
-            }
-            const roomObserver = new MutationObserver(checkNewContainers);
-            if (document.body) {
-                roomObserver.observe(document.body, { childList: true, subtree: true });
-            } else {
-                document.addEventListener('DOMContentLoaded', () => {
-                    if (document.body) {
-                        roomObserver.observe(document.body, { childList: true, subtree: true });
-                    }
-                });
-            }
-            checkNewContainers();
-        })();
-        """
-        return WKUserScript(source: source, injectionTime: .atDocumentEnd, forMainFrameOnly: false)
+        WebScriptLoader.makeUserScript(resourceName: "scroll_fix", injectionTime: .atDocumentEnd)
     }
 
     /// `- ` 입력 또는 서식 버튼 클릭으로 글머리/번호 목록(`<ul>`/`<ol>`)이 생성될 때 WebKit에서 커서가 리스트 앞쪽으로 튀는 현상을 보정하는 스크립트
     private static var listCursorFixUserScript: WKUserScript {
-        let source = """
-        (function() {
-            if (window.__googleChatListCursorFixInstalled) return;
-            window.__googleChatListCursorFixInstalled = true;
-
-            let lastTriggerAt = 0;
-            let activeTextbox = null;
-
-            function findTextbox(node) {
-                if (!node) return null;
-                const el = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
-                return el && el.closest ? el.closest('[role="textbox"][contenteditable="true"], [contenteditable="true"]') : null;
-            }
-
-            function findVisibleTextbox() {
-                const active = findTextbox(document.activeElement);
-                if (active) return active;
-                const boxes = document.querySelectorAll('[role="textbox"][contenteditable="true"]');
-                for (const box of boxes) {
-                    if (box.clientHeight > 0 && box.clientWidth > 0) return box;
-                }
-                return null;
-            }
-
-            function markTrigger(target) {
-                const tb = findTextbox(target) || activeTextbox || findVisibleTextbox();
-                if (tb) {
-                    lastTriggerAt = Date.now();
-                    activeTextbox = tb;
-                }
-            }
-
-            document.addEventListener('focusin', function(e) {
-                const tb = findTextbox(e.target);
-                if (tb) {
-                    activeTextbox = tb;
-                }
-            }, true);
-
-            document.addEventListener('keydown', function(e) {
-                if (e.key === ' ' || e.code === 'Space' || e.keyCode === 32) {
-                    markTrigger(e.target);
-                }
-            }, true);
-
-            document.addEventListener('beforeinput', function(e) {
-                if (e.data === ' ') {
-                    markTrigger(e.target);
-                }
-            }, true);
-
-            document.addEventListener('input', function(e) {
-                if (e.data === ' ') {
-                    markTrigger(e.target);
-                }
-            }, true);
-
-            document.addEventListener('pointerdown', function(e) {
-                const btn = e.target && e.target.closest ? e.target.closest('button, [role="button"]') : null;
-                if (btn) {
-                    markTrigger(activeTextbox);
-                }
-            }, true);
-
-            document.addEventListener('click', function(e) {
-                const btn = e.target && e.target.closest ? e.target.closest('button, [role="button"]') : null;
-                if (btn) {
-                    markTrigger(activeTextbox);
-                }
-            }, true);
-
-            function isEmptyListItem(li) {
-                const text = (li.textContent || '').replace(/[\\u200B-\\u200D\\uFEFF\\u00A0]/g, '').trim();
-                return text === '';
-            }
-
-            function ensureListItemEditable(li) {
-                // WebKit이 ⌘A 전체 삭제 후 남기는 <li><div><br></div></li>는 불릿과 줄 정렬을 깨뜨리므로 <br>로 정리함
-                if (li.children.length === 1 &&
-                    li.firstElementChild &&
-                    li.firstElementChild.tagName === 'DIV' &&
-                    isEmptyListItem(li)) {
-                    li.replaceChildren(document.createElement('br'));
-                    return true;
-                }
-                // WebKit은 자식이 전혀 없는 빈 <li></li>에 입력 시 <ul> 앞쪽으로 텍스트를 삽입하므로 <br>을 보강함
-                if (li.childNodes.length === 0) {
-                    li.appendChild(document.createElement('br'));
-                    return true;
-                }
-                return false;
-            }
-
-            function normalizeEmptyDivListItems(tb) {
-                if (!tb || !tb.querySelectorAll) return;
-                const lis = tb.querySelectorAll('ul li, ol li');
-                for (const li of lis) {
-                    if (li.children.length === 1 &&
-                        li.firstElementChild &&
-                        li.firstElementChild.tagName === 'DIV' &&
-                        isEmptyListItem(li)) {
-                        const sel = window.getSelection();
-                        const hadCaret = sel && sel.anchorNode && (li === sel.anchorNode || li.contains(sel.anchorNode));
-                        if (ensureListItemEditable(li) && hadCaret) {
-                            placeCaretInListItem(li);
-                        }
-                    }
-                }
-            }
-
-            document.addEventListener('input', function(e) {
-                const tb = findTextbox(e.target);
-                if (tb) {
-                    activeTextbox = tb;
-                    normalizeEmptyDivListItems(tb);
-                    requestAnimationFrame(() => normalizeEmptyDivListItems(tb));
-                }
-            }, true);
-
-            function placeCaretInListItem(li) {
-                ensureListItemEditable(li);
-                const sel = window.getSelection();
-                if (!sel) return;
-                const range = document.createRange();
-                const walker = document.createTreeWalker(li, NodeFilter.SHOW_TEXT, null);
-                const firstText = walker.nextNode();
-                if (firstText) {
-                    range.setStart(firstText, firstText.nodeValue ? firstText.nodeValue.length : 0);
-                } else {
-                    const br = li.querySelector('br');
-                    if (br && br.parentNode) {
-                        const idx = Array.prototype.indexOf.call(br.parentNode.childNodes, br);
-                        range.setStart(br.parentNode, Math.max(0, idx));
-                    } else {
-                        range.setStart(li, 0);
-                    }
-                }
-                range.collapse(true);
-                sel.removeAllRanges();
-                sel.addRange(range);
-                document.dispatchEvent(new Event('selectionchange'));
-            }
-
-            function findEmptyCreatedListItem(node) {
-                if (node.nodeType !== Node.ELEMENT_NODE) return null;
-                if (node.tagName === 'LI') {
-                    return isEmptyListItem(node) ? node : null;
-                }
-                const selector = (node.tagName === 'UL' || node.tagName === 'OL') ? 'li' : 'ul li, ol li';
-                if (node.querySelectorAll) {
-                    const listItems = node.querySelectorAll(selector);
-                    for (const li of listItems) {
-                        if (isEmptyListItem(li)) {
-                            return li;
-                        }
-                    }
-                }
-                return null;
-            }
-
-            const observer = new MutationObserver(function(mutations) {
-                if (!activeTextbox || !document.contains(activeTextbox)) {
-                    activeTextbox = findVisibleTextbox();
-                }
-                if (!activeTextbox) return;
-
-                let hasTextboxMutation = false;
-                for (const m of mutations) {
-                    if (m.type === 'childList' && activeTextbox.contains(m.target)) {
-                        hasTextboxMutation = true;
-                        break;
-                    }
-                }
-                if (!hasTextboxMutation) return;
-
-                normalizeEmptyDivListItems(activeTextbox);
-
-                if ((Date.now() - lastTriggerAt) > 1000) return;
-
-                let createdEmptyLi = null;
-                for (const m of mutations) {
-                    if (m.type !== 'childList' || !m.addedNodes || m.addedNodes.length === 0) continue;
-                    if (!activeTextbox.contains(m.target)) continue;
-
-                    for (const node of m.addedNodes) {
-                        const found = findEmptyCreatedListItem(node);
-                        if (found) {
-                            createdEmptyLi = found;
-                        }
-                    }
-                }
-
-                if (!createdEmptyLi) return;
-
-                const checkAndFix = () => {
-                    if (!activeTextbox || !activeTextbox.contains(createdEmptyLi)) return;
-                    const insertedBr = ensureListItemEditable(createdEmptyLi);
-                    const sel = window.getSelection();
-                    if (!sel) return;
-
-                    const anchor = sel.anchorNode;
-                    const insideLi = anchor && (createdEmptyLi === anchor || createdEmptyLi.contains(anchor));
-                    if (!insideLi || insertedBr) {
-                        if (!anchor || activeTextbox.contains(anchor)) {
-                            placeCaretInListItem(createdEmptyLi);
-                        }
-                    }
-                };
-
-                checkAndFix();
-                requestAnimationFrame(checkAndFix);
-                setTimeout(checkAndFix, 30);
-                setTimeout(checkAndFix, 80);
-                setTimeout(checkAndFix, 150);
-            });
-
-            if (document.documentElement) {
-                observer.observe(document.documentElement, { childList: true, subtree: true });
-            }
-        })();
-        """
-        return WKUserScript(source: source, injectionTime: .atDocumentEnd, forMainFrameOnly: false)
+        WebScriptLoader.makeUserScript(resourceName: "list_cursor_fix", injectionTime: .atDocumentEnd)
     }
 
     /// Google OAuth 등 프로그래밍 방식 팝업을 담는 보조 창 목록
@@ -623,15 +68,23 @@ final class WebViewController: NSObject, ObservableObject {
     private var currentAppearance: AppAppearance = .system
     private var currentChatFontScale: Double = 1.0
 
+    private let featureBridges: [any WebViewFeatureBridge] = [
+        NotificationBridge.shared,
+        OrgChartBridge.shared
+    ]
+
     override init() {
         let contentController = WKUserContentController()
-        contentController.addUserScript(NotificationBridge.shared.userScript)
         contentController.addUserScript(Self.scrollFixUserScript)
         contentController.addUserScript(Self.listCursorFixUserScript)
-        contentController.addUserScript(OrgChartBridge.shared.userScript)
-        contentController.add(NotificationBridge.shared, name: NotificationBridge.notificationHandlerName)
-        contentController.add(NotificationBridge.shared, name: NotificationBridge.badgeHandlerName)
-        contentController.add(OrgChartBridge.shared, name: OrgChartBridge.handlerName)
+        for bridge in featureBridges {
+            for script in bridge.userScripts {
+                contentController.addUserScript(script)
+            }
+            for item in bridge.scriptMessageHandlers {
+                contentController.add(item.handler, name: item.name)
+            }
+        }
 
         let preferences = WKPreferences()
         preferences.javaScriptCanOpenWindowsAutomatically = true
@@ -651,8 +104,9 @@ final class WebViewController: NSObject, ObservableObject {
 
         super.init()
 
-        NotificationBridge.shared.webView = webView
-        OrgChartBridge.shared.webView = webView
+        for bridge in featureBridges {
+            bridge.attach(to: webView)
+        }
         webView.navigationDelegate = self
         webView.uiDelegate = self
         setupObservers()

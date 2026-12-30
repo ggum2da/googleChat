@@ -272,7 +272,7 @@ final class WeatherService: NSObject, ObservableObject {
     }
 
     private func queryIPWhoIs() async -> (latitude: Double, longitude: Double, city: String?)? {
-        guard let url = URL(string: "https://ipwho.is/") else { return nil }
+        let url = URLManager.Weather.ipWhoIs
         do {
             var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10)
             request.setValue("GoogleChat-macOS", forHTTPHeaderField: "User-Agent")
@@ -289,7 +289,7 @@ final class WeatherService: NSObject, ObservableObject {
     }
 
     private func queryIPApiCo() async -> (latitude: Double, longitude: Double, city: String?)? {
-        guard let url = URL(string: "https://ipapi.co/json/") else { return nil }
+        let url = URLManager.Weather.ipApiCo
         do {
             var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10)
             request.setValue("GoogleChat-macOS", forHTTPHeaderField: "User-Agent")
@@ -309,9 +309,7 @@ final class WeatherService: NSObject, ObservableObject {
         isFetching = true
         defer { isFetching = false }
 
-        let urlString =
-            "https://api.open-meteo.com/v1/forecast?latitude=\(latitude)&longitude=\(longitude)&current=temperature_2m,weather_code&timezone=auto"
-        guard let url = URL(string: urlString) else { return }
+        guard let url = URLManager.Weather.openMeteoForecast(latitude: latitude, longitude: longitude) else { return }
 
         do {
             let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10)

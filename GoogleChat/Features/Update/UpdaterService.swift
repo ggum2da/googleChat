@@ -170,8 +170,7 @@ final class UpdaterService: NSObject, ObservableObject {
     }
 
     private func performCheck(userInitiated: Bool) async {
-        let urlString = "https://api.github.com/repos/\(Self.githubOwner)/\(Self.githubRepo)/releases/latest"
-        guard let url = URL(string: urlString) else {
+        guard let url = URLManager.Update.latestRelease(owner: Self.githubOwner, repo: Self.githubRepo) else {
             phase = .error("업데이트 확인 URL이 올바르지 않습니다.")
             return
         }
